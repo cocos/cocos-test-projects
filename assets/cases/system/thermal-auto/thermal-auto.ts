@@ -47,24 +47,26 @@ const LAYOUT = {
     design: { width: 960, height: 640 },
 
     status: {
-        width: 430,
+        width: 600,
         margin: 24,
-        topMargin: 60,
-        padding: 16,
+        topMargin: 90,
+        padding: 8,
         titleSize: 34,
-        titleGap: 10,
-        lineHeight: 40,
-        fontSize: 28,
-        logFontSize: 20,
-        logLineHeight: 28,
+        titleGap: 4,
+        lineHeight: 32,
+        fontSize: 26,
+        logFontSize: 18,
+        logLineHeight: 22,
         logLines: 3,
-        labelWidth: 130,
-        sectionGap: 12,
+        labelWidth: 120,
+        sectionGap: 0,
         radius: 10,
         background: new Color(0, 0, 0, 150),
         textColor: new Color(235, 240, 245, 255),
         dimColor: new Color(150, 160, 170, 255),
         warnColor: new Color(255, 110, 90, 255),
+        /** 升档侧状态文字（蓝） */
+        upColor: new Color(111, 168, 220, 255),
     },
 
     bottom: {
@@ -262,6 +264,7 @@ export class ThermalAuto extends Component {
     private _cooldownUntil = 0;
     private _backoffUntil = 0;
     private _lastDecisionAt = -20;
+    private _lastDownAt = -1e9;
     private _failCount = 0;
 
     /** 实测帧时间 / fps */
@@ -350,6 +353,10 @@ export class ThermalAuto extends Component {
         // ② 显式进入自动模式（面板显示确定）。
         thermal.setAutoMode(true);
 
+        // ②.5 把面板上的初始策略真正写给引擎（enableAutoUpgrade 默认 false，不写就只降不升）。
+        thermal.setAutoPolicy(this._policy);
+        this._log('policy 已应用（enableAutoUpgrade=on 等默认值）');
+
         // ③ 按地板重建阶梯。
         this._applyLadder();
 
@@ -393,6 +400,7 @@ export class ThermalAuto extends Component {
             } else {
                 this._failCount = 0;
             }
+            this._lastDownAt = this._now;
             this._cooldownUntil = this._now + this._policy.cooldownSeconds;
         }
         const reason = event.reason ?? 'auto';
@@ -776,7 +784,7 @@ export class ThermalAuto extends Component {
         const available = Math.max(1, barWidth - B.padding * 2);
         const controls: ControlSpec[] = [
             { text: '负载 −', width: 96, action: (): void => this._changeLayer(-1) },
-            { text: `${this._layerCount} 层`, width: 80, value: true },
+            { text: `${this._layerCount} 层`, width: 96, value: true },
             { text: '负载 +', width: 96, action: (): void => this._changeLayer(1) },
             { text: '参数 ⚙', width: 130, action: (): void => this._openParams() },
             { text: '还原', width: 100, action: (): void => this._restoreScene() },
@@ -1327,7 +1335,16 @@ export class ThermalAuto extends Component {
         const tier = Math.max(0, thermal.getTier());
 
         this._setField('auto', mode);
-        this._setField('phase', `${this._describePhase()} ⓘ`);
+        const phase = this._describePhase();
+        const phaseLabel = this._statusValues.phase;
+        if (phaseLabel) {
+            phaseLabel.enableWrapText = false;
+            phaseLabel.overflow = Label.Overflow.SHRINK;
+        }
+        const phaseColor = phase.side === 'up'
+            ? LAYOUT.status.upColor
+            : (phase.side === 'down' ? LAYOUT.status.warnColor : LAYOUT.status.textColor);
+        this._setField('phase', `${phase.text} ⓘ`, false, phaseColor);
         this._setField('tier', `${tier} / ${maxTier}`);
         this._setField('scale', thermal.getShadingScale().toFixed(2));
         const targetFps = Number(game.frameRate) || 1;
@@ -1337,7 +1354,7 @@ export class ThermalAuto extends Component {
         const budget = 1000 / Math.max(1, targetFps);
         if (this._emaMs > 0) {
             const over = (this._emaMs / budget - 1) * 100;
-            this._setField('frameMs', `${this._emaMs.toFixed(1)} / ${budget.toFixed(1)} ms (+${over.toFixed(0)}%)`, over > this._policy.triggerPercent);
+            this._setField('frameMs', `${this._emaMs.toFixed(1)}/${budget.toFixed(1)}ms  +${over.toFixed(0)}%`, over > this._policy.triggerPercent);
         } else {
             this._setField('frameMs', PLACEHOLDER);
         }
@@ -1348,38 +1365,62 @@ export class ThermalAuto extends Component {
     }
 
     /** 引擎没暴露状态机，这里用事件 + 策略参数推算，面板加 ⓘ。 */
-    private _describePhase(): string {
+    private _describePhase(): { text: string; side: 'down' | 'up' | 'idle' } {
         const now = this._now;
+        const left = (until: number): number => Math.max(1, Math.ceil(until - now));
+        // 1. 预热
         if (now < this._warmupUntil) {
-            return `预热 ${Math.ceil(this._warmupUntil - now)}s`;
+            return { text: `预热 ${left(this._warmupUntil)}s`, side: 'idle' };
         }
-        if (now < this._observeUntil) {
-            return `观察窗 ${Math.ceil(this._observeUntil - now)}s`;
-        }
-        if (now < this._cooldownUntil) {
-            return `冷却 ${Math.ceil(this._cooldownUntil - now)}s`;
-        }
+        // 2. 升档失败退避（必须排在观察窗前面：失败时两者会同时成立）
         if (now < this._backoffUntil) {
-            return `退避 ${Math.ceil(this._backoffUntil - now)}s`;
+            return { text: `升档失败 · 退避 ${left(this._backoffUntil)}s`, side: 'up' };
         }
+        // 3. 升档后的观察窗
+        if (now < this._observeUntil) {
+            return { text: `升档 · 观察窗 ${left(this._observeUntil)}s`, side: 'up' };
+        }
+        // 4. 降档后的冷却（排在已到地板前面）
+        if (now < this._cooldownUntil) {
+            return { text: `降档后冷却 ${left(this._cooldownUntil)}s`, side: 'down' };
+        }
+
         const ladder = thermal.getDowngradeLadder();
         const tier = thermal.getTier();
-        if (ladder.length > 0 && tier >= ladder.length - 1) {
-            return '已到地板';
+        const atFloor = ladder.length > 0 && tier >= ladder.length - 1;
+        const autoUpgrade = this._policy.enableAutoUpgrade;
+        const probeAt = this._lastDownAt + this._policy.probeIntervalSeconds;
+        const hasDown = this._lastDownAt > -1e8;
+
+        // 5/6. 已到地板
+        if (atFloor) {
+            if (!autoUpgrade) {
+                return { text: '已到地板（自动升档关闭）', side: 'idle' };
+            }
+            if (hasDown) {
+                return { text: `已到地板 · 升档试探 ${left(probeAt)}s`, side: 'up' };
+            }
+            // 从未降过档却已在地板：没有试探可等，不要显示 1s 的假倒计时
+            return { text: '已到地板', side: 'idle' };
         }
+        // 7. 降过档、自动升档开着、还没到试探时刻
+        if (autoUpgrade && hasDown && now < probeAt) {
+            return { text: `静默 → 升档试探 ${left(probeAt)}s`, side: 'up' };
+        }
+        // 8. 其余：等下一个降档判定窗口
         const window = Math.max(1, this._policy.windowSeconds);
         const elapsed = Math.max(0, now - this._lastDecisionAt);
         const remain = window - (elapsed % window);
-        return `等待判定 ${Math.ceil(remain)}s`;
+        return { text: `采样中 · 降档判定 ${Math.ceil(remain)}s`, side: 'down' };
     }
 
-    private _setField(key: string, text: string, warn = false): void {
+    private _setField(key: string, text: string, warn = false, color?: Color): void {
         const label = this._statusValues[key];
         if (!label) {
             return;
         }
         label.string = text;
-        label.color = warn ? LAYOUT.status.warnColor : LAYOUT.status.textColor;
+        label.color = color ?? (warn ? LAYOUT.status.warnColor : LAYOUT.status.textColor);
     }
 
     private _log(message: string): void {
@@ -1495,6 +1536,7 @@ export class ThermalAuto extends Component {
         label.horizontalAlign = align;
         label.verticalAlign = Label.VerticalAlign.CENTER;
         label.overflow = Label.Overflow.CLAMP;
+        label.enableWrapText = false;
         return label;
     }
 }
