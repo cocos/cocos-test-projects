@@ -1,0 +1,38 @@
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: variant-vs:vert
+      frag: variant-fs:frag
+      rasterizerState: { cullMode: none }
+}%
+
+CCProgram variant-vs %{
+  precision highp float;
+  #pragma define-meta USE_INSTANCING editor(elevated: true)
+  #include <builtin/uniforms/cc-global>
+  in vec3 a_position;
+  // Keep exactly the same instance layout for both fragment shader variants.
+  #if USE_INSTANCING
+    in vec4 a_matWorld0;
+    in vec4 a_matWorld1;
+    in vec4 a_matWorld2;
+  #endif
+  #include <builtin/functionalities/world-transform>
+  vec4 vert () {
+    mat4 world;
+    CCGetWorldMatrix(world);
+    return cc_matViewProj * world * vec4(a_position, 1.0);
+  }
+}%
+
+CCProgram variant-fs %{
+  precision highp float;
+  // A real per-model macro supplies the variant; no material clones are used.
+  vec4 frag () {
+    #if CC_RECEIVE_SHADOW
+      return vec4(1.0, 0.08, 0.08, 1.0);
+    #else
+      return vec4(0.08, 1.0, 0.18, 1.0);
+    #endif
+  }
+}%
