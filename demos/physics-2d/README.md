@@ -1,16 +1,31 @@
 # 2D 物理试验场
 
-## 用 Creator 运行场景
+## 在 Creator 里运行
 
-使用包含 [cocos4 #483](https://github.com/cocos/cocos4/pull/483) 的自定义引擎。打开 [Physics2DLab.scene](../../assets/cases/2D/physics-2d/Physics2DLab.scene)，选中 `Canvas/DoubleBox`，可看到两个 `BoxCollider2D`。预览后点击 **Rotate A** 或 **Rotate B**，每次只有所选盒子的局部角度增加 15°。**Reset** 恢复场景里保存的角度和间距。
+使用包含 [cocos4 #483](https://github.com/cocos/cocos4/pull/483) 的自定义引擎。打开 [assets/cases/2D/physics-2d](../../assets/cases/2D/physics-2d)，双击场景并预览。关卡和实验都有自己的 `.scene`，可直接触摸或点击。无需先运行下面的网页构建脚本。
 
-| 项目设置中选用的 2D 物理后端 | 使用初始角度 −25° 和 35°，点击 **Open gap** |
-| --- | --- |
-| Builtin | 初始有四个白色交点，两种颜色标出各自的切线。打开间隙后交点清零。 |
-| Box2D v2 | 中心射线从被挡住变为通过。 |
-| Box2D v3 | 中心射线通过，半径 46 的圆仍被拦住。 |
+项目默认选用 Builtin，建议先打开 **PhysicsBuiltinIntersections**，拖动轮廓 B。体验两关时，在 **项目设置 → 功能裁剪 → 2D 物理系统** 中选择 Box2D v2 或 v3，重新预览或构建。构建用例合集时将这些场景加入构建列表，进入 **TestList → 2D** 选择场景。选择不支持该实验的后端时，场景会显示切换提示。
 
-场景沿用项目已有的后端选择。切换功能裁剪后请重新构建。下面的 Web 对照页可以在不改项目设置的情况下运行三种后端。
+| Creator 场景 | 操作主题 | 后端 |
+| --- | --- | --- |
+| [Physics2DLab](../../assets/cases/2D/physics-2d/Physics2DLab.scene) | 同节点双盒与开缝 | Builtin / v2 / v3 |
+| [PhysicsCargoStation](../../assets/cases/2D/physics-2d/PhysicsCargoStation.scene) | 货运站 | v2 / v3 |
+| [PhysicsRescuePassage](../../assets/cases/2D/physics-2d/PhysicsRescuePassage.scene) | 狭道救援 | v2 / v3 |
+| [PhysicsShapeQuery](../../assets/cases/2D/physics-2d/PhysicsShapeQuery.scene) | 射线、扫掠与胶囊 | v2 / v3 |
+| [PhysicsMaterials](../../assets/cases/2D/physics-2d/PhysicsMaterials.scene) | 弹性、摩擦与求解设置 | v2 / v3 |
+| [PhysicsJoints](../../assets/cases/2D/physics-2d/PhysicsJoints.scene) | 六种关节 | v2 / v3 |
+| [PhysicsCollisionFilters](../../assets/cases/2D/physics-2d/PhysicsCollisionFilters.scene) | 传感器与碰撞分组 | v2 / v3 |
+| [PhysicsCompoundBody](../../assets/cases/2D/physics-2d/PhysicsCompoundBody.scene) | 复合刚体与换绑 | v2 / v3 |
+| [PhysicsBoxAngles](../../assets/cases/2D/physics-2d/PhysicsBoxAngles.scene) | 独立角度与射线命中 | v2 / v3 |
+| [PhysicsBuiltinIntersections](../../assets/cases/2D/physics-2d/PhysicsBuiltinIntersections.scene) | 世界交点与双侧切线 | Builtin |
+| [PhysicsSurfaceMaterial](../../assets/cases/2D/physics-2d/PhysicsSurfaceMaterial.scene) | 表面材质与撞击 | v3 |
+| [PhysicsBreakableJoint](../../assets/cases/2D/physics-2d/PhysicsBreakableJoint.scene) | 关节断裂与修复 | v3 |
+| [PhysicsWorkerTrajectory](../../assets/cases/2D/physics-2d/PhysicsWorkerTrajectory.scene) | Worker 轨迹预测 | v3 Web |
+
+- 在 **Physics2DLab** 中，选中 `Canvas/DoubleBox` 查看两个碰撞体的角度。预览时点击 **Rotate A** 或 **Rotate B**，对应盒子的局部角度增加 15°。以初始角度打开间隙时，Builtin 的交点从 4 个变为 0 个。两个 Box2D 版本中射线均可通过，v3 半径为 46 的圆仍会被挡住。
+- 另外 12 个场景通过 `PhysicsLab` 组件创建物理对象和操作面板。点击参数按钮循环切换数值，点击主操作按钮运行。选择 **恢复初始设置** 可以重试。关卡与网页对照共用 [物理模型](../../assets/cases/2D/physics-2d/models)。
+- **PhysicsWorkerTrajectory** 需要启用 Worker 和 WorkerPool，并使用支持 Web Workers、WebAssembly 和资源计时的浏览器。它从 Web 构建中已加载的 v3 WASM 地址获取模块。若预览环境未提供该地址，请用 Web Mobile 构建运行。
+- 射线与扫掠场景中，v2 可投射射线、落下盒子。v3 还可投射圆、盒或胶囊，落下胶囊。狭道场景两端默认都是盒形，v3 可以额外开启或关闭辅助停车。
 
 ## 运行 Web 实验
 
@@ -74,3 +89,11 @@ NODE_PATH="$PWD/build/node_modules" node --test demos/physics-2d/playtest.cjs
 ```
 
 脚本覆盖 Builtin 交点、双盒独立角度、复合形状换绑、狭道辅助开关和断裂修复。可设置 `DEMO_URL` 指向其他本地服务地址。
+
+### 验证 Creator 构建
+
+将上表的场景加入 Web Mobile 的构建列表，以其中一个支持当前后端的场景作为启动场景。v3 构建同时勾选 Worker 和 WorkerPool。在构建输出目录启动 HTTP 服务，设置 `CREATOR_URL` 指向实际地址。在测试项目根目录执行以下命令，脚本会根据当前后端选择适用的关卡和实验，并通过 Chrome 触摸操作控件。
+
+```sh
+CREATOR_URL=http://127.0.0.1:8000/ NODE_PATH="$PWD/build/node_modules" node --test demos/physics-2d/creator-playtest.cjs
+```

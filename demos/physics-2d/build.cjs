@@ -3,6 +3,7 @@ const path = require('node:path');
 const { engine, wasm } = require('./engine.cjs');
 const { buildEngine } = require(require.resolve('@cocos/ccbuild', { paths: [engine] }));
 
+const models = path.resolve(__dirname, '../../assets/cases/2D/physics-2d/models');
 const output = path.resolve(__dirname, '../../build/physics-2d');
 
 async function build () {
@@ -19,11 +20,15 @@ async function build () {
             mangleProperties: false,
         });
     }
+    const pages = ['index.html', 'demo.mjs', 'compare.html', 'compare.mjs', 'trajectory-worker.mjs', 'style.css'];
+    const shared = ['cargo-course', 'probe-course', 'scenarios', 'geometry-lab', 'query', 'trajectory-core'];
     await Promise.all([
-        'index.html', 'demo.mjs', 'scenarios.mjs', 'cargo-course.mjs', 'probe-course.mjs', 'geometry-lab.mjs',
-        'compare.html', 'compare.mjs', 'trajectory.mjs', 'trajectory-worker.mjs', 'style.css',
-    ]
-        .map((file) => fs.copyFile(path.join(__dirname, file), path.join(output, file))));
+        ...pages.map((file) => fs.copyFile(path.join(__dirname, file), path.join(output, file))),
+        ...shared.map((name) => fs.copyFile(path.join(models, name + '.js'), path.join(output, name + '.mjs'))),
+    ]);
+    const trajectory = await fs.readFile(path.join(__dirname, 'trajectory.mjs'), 'utf8');
+    await fs.writeFile(path.join(output, 'trajectory.mjs'),
+        trajectory.replace('../../assets/cases/2D/physics-2d/models/trajectory-core.js', './trajectory-core.mjs'));
     await fs.copyFile(wasm, path.join(output, 'trajectory.wasm'));
     console.log(`2D physics demo: ${output}`);
 }

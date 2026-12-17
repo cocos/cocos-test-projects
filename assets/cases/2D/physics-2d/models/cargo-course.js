@@ -40,6 +40,7 @@ export function createCargoCourse (cc, scene, options = {}) {
     let gateRelease = 'locked';
     let breakStep = 0;
     let peakLatchForce = 0;
+    const reactionVector = new cc.Vec2();
     let contactCount = 0;
     let launchCount = 0;
     let launchStep = 0;
@@ -224,7 +225,11 @@ export function createCargoCourse (cc, scene, options = {}) {
     function tick (dt = 1 / 60) {
         stepCount++;
         if (!v3Break && breakForce > 0 && latch.enabled && latch.impl?.impl) {
-            const reaction = latch.impl.impl.GetReactionForce(1 / dt);
+            // The JS port writes into an output vector. The WASM binding returns a wrapper.
+            const joint = latch.impl.impl;
+            const reaction = cc.PhysicsSystem2D.PHYSICS_BOX2D
+                ? joint.GetReactionForce(1 / dt, reactionVector)
+                : joint.GetReactionForce(1 / dt);
             const force = Math.hypot(reaction.x, reaction.y);
             reaction.delete?.();
             peakLatchForce = Math.max(peakLatchForce, force);
