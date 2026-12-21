@@ -1,6 +1,12 @@
 # Creator 2D 物理实验
 
-先用包含 [cocos4 #531](https://github.com/cocos/cocos4/pull/531) 的引擎打开测试项目。从 [assets/cases/2D/physics-2d](../../assets/cases/2D/physics-2d) 双击场景并预览。项目默认启用 Builtin。在 **项目 → 项目设置 → 功能裁剪 → 2D 物理系统** 切换后端后重新预览。检查画面右侧的后端名，打开错误的后端时场景会给出切换提示。
+先用包含 [cocos4 #531](https://github.com/cocos/cocos4/pull/531) 的引擎打开测试项目。从 [assets/cases/2D/physics-2d](../../assets/cases/2D/physics-2d) 双击场景并预览。在 **项目 → 项目设置 → 功能裁剪 → 2D 物理系统** 中选择后端。等待编译结束，重新预览。画面标题或右上角显示正在运行的 Builtin、JS、WASM 或 JSB。某个实验需要其他后端时，画面会提示如何切换。
+
+### Creator 3.8.4 预览
+
+3.8.4 还会根据偏好设置中实验室的 Box2D WASM 开关决定预览加载哪个模块。这个开关可能与自定义引擎的功能裁剪选项不同。请在 **扩展 → 扩展管理器 → 已安装扩展** 中确认 [physics-preview](../../extensions/physics-preview/main.js) 已启用。新放入扩展时可先刷新列表。扩展在加载和模块配置变更时同步当前项目的本地偏好，保留其他项目的全局设置。作用范围限于 Creator 3.8.4 和提供独立 JS、WASM 选项的自定义引擎。Builtin 不需要这个开关。
+
+物理场景可以关闭 Spine。项目加载时也会执行其他场景脚本的属性装饰器，Spine 示例在模块缺失时使用基础属性类型，避免在物理场景启动前报错。需要运行 Spine 示例时，请在功能裁剪中选回对应版本。
 
 ## 从双盒开始
 
@@ -32,9 +38,11 @@
 
 在 [PhysicsSolverOptions](../../assets/cases/2D/physics-2d/PhysicsSolverOptions.scene) 中，每次调整都会从相同初始条件重建实验，固定步长为 1/60 秒。等到第 90 步再比较。
 
-1. 选择 JavaScript 后端，关闭连续碰撞。小球每步前进 32 个世界单位，观察它能否穿过厚度为 4 的墙。
+1. 在 JS、使用新绑定的 WASM 或支持这两个接口的原生 JSB 上运行。连续碰撞开启时，小球被厚度为 4 的薄墙拦住。关闭后，小球每步前进 32 个世界单位，穿过薄墙。
 2. 将速度和位置迭代都调到 1，记录堆高与重叠量。关闭热启动，再比较两组结果。
-3. 按当前参数重跑，再恢复初始设置。WASM 后端只支持两项迭代设置，另外两项显示“不支持”。
+3. 按当前参数重跑，应得到相同结果。恢复初始设置后，小球应再次被拦住，堆叠也恢复。跨后端比较变化趋势，数值允许有差异。
+
+WASM 实验需要同时更新引擎适配层和 `cocos-engine-external/emscripten/box2d` 中配套的二进制、asm.js 回退包及类型声明。更换依赖后在 Creator 中执行 **开发者 → 编译引擎**，等编译完成再刷新页面。已发布的 `v4.0.0-10`、`v4.0.0-11` 没有导出这两个开关，仍可使用两项迭代设置。旧包上 `supportsSolverOption` 会返回 `false`，示例显示“不支持”，业务代码应先查询再调用 `configureSolver`。
 
 ## 自动复测
 
@@ -50,4 +58,4 @@ export PHYSICS_REPORT="$TOOLS/screenshots/$PHYSICS_BACKEND"
 node --test demos/physics-2d/creator-playtest.cjs
 ```
 
-端口以本项目的预览地址为准。每次切换后端后把 `PHYSICS_BACKEND` 改为 `builtin`、`box2d` 或 `box2d-wasm`，同步更换可选的截图目录再运行。脚本按场景 UUID 访问 Creator，核对实际加载的模块，发送触摸输入，读取标签、检查跟随运动并记录结果。它不修改项目设置。移动设备和原生 JSB 需另行验证。
+端口以本项目的预览地址为准。每次切换后端后把 `PHYSICS_BACKEND` 改为 `builtin`、`box2d` 或 `box2d-wasm`，同步更换可选的截图目录再运行。脚本按场景 UUID 访问 Creator，同时核对预览配置、运行时 `selector.id` 和 Chrome 是否下载了 Box2D 的 `.wasm` 文件。它会发送触摸输入、读取底层开关和画面标签，并检查运动结果。WASM 用例要求新绑定，旧包会在求解器测试中失败。脚本不修改项目设置。移动设备和原生 JSB 需另行验证。

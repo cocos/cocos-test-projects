@@ -1,5 +1,5 @@
 import * as cc from 'cc';
-import { LabControls } from './LabControls';
+import { backendName, LabControls } from './LabControls';
 import { LabGraphics } from './LabGraphics';
 import { createBindingLab } from './BindingLab';
 import { createSolverLab } from './SolverLab';
@@ -33,7 +33,7 @@ export class PhysicsLab extends cc.Component {
         const builtin = p.supportsColliderIntersections;
         const [title, hint] = cases[id];
         const needs = id === 'intersections' ? (builtin ? '' : 'Builtin') : (builtin ? 'Box2D v2' : '');
-        const ui = new LabControls(this.node, title, builtin ? 'Builtin' : 'Box2D v2', needs ? '请切换本实验所需的物理后端。' : hint);
+        const ui = new LabControls(this.node, title, backendName(), needs ? '请切换本实验所需的物理后端。' : hint);
         if (needs) {
             ui.result.string = '在项目设置 → 功能裁剪 → 2D 物理系统中选择 ' + needs + '，然后重新预览。';
             return;

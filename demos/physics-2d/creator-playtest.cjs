@@ -17,8 +17,10 @@ test('Creator 2D physics preview', async (t) => {
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1020, height: 740 }, hasTouch: true });
     const errors = [];
+    const wasmResponses = new Set();
     page.on('pageerror', err => errors.push(err.message));
     page.on('response', r => {
+        if (r.ok() && /box2d.*\.wasm(?:$|[?#])/i.test(r.url())) wasmResponses.add(r.url());
         if (r.status() < 400) return;
         // The project's automation-framework also probes for a separate CCTest run.
         if (r.status() === 404 && ['/testConfig.json', '/favicon.ico'].includes(new URL(r.url()).pathname)) return;
@@ -34,8 +36,12 @@ test('Creator 2D physics preview', async (t) => {
         url.searchParams.set('scene', uuid);
         await page.goto(url.href);
         await page.waitForFunction(id => window.cc?.director?.getScene()?.name === id, scene);
-        const active = await page.evaluate(() => window._CCSettings.engine.engineModules.filter(m => m.startsWith('physics-2d-')));
-        assert.deepEqual(active, ['physics-2d-' + backend], 'Unexpected backend in Creator');
+        const { configured, actual } = await page.evaluate(async () => ({
+            configured: window._CCSettings.engine.engineModules.filter(m => m.startsWith('physics-2d-')),
+            actual: (await System.import('cc')).selector.id,
+        }));
+        assert.deepEqual(configured, ['physics-2d-' + backend], 'Unexpected Creator module selection');
+        assert.equal(actual, backend, 'The running physics backend differs from the selected module');
         await page.waitForFunction(() => {
             const root = cc.find('Canvas/PhysicsLab') || cc.find('Canvas/DoubleBox');
             return root?.getChildByName('Result')?.getComponent(cc.Label)?.string;
@@ -152,26 +158,39 @@ test('Creator 2D physics preview', async (t) => {
         await open('SolverOptions');
         const end = /90 \/ 90/;
         const defaults = await check('start', end);
+        async function readSwitches () {
+            return page.evaluate(async () => {
+                const world = (await System.import('cc')).PhysicsSystem2D.instance.physicsWorld.impl;
+                return [world.GetContinuousPhysics(), world.GetWarmStarting()];
+            });
+        }
+        assert.deepEqual(await readSwitches(), [true, true]);
         let reduced, cold;
         for (const button of ['continuous', 'velocity', 'position', 'warm', 'retry', 'reset']) {
             await tap(button);
             const state = await check(button, end);
-            if (button === 'continuous' && backend === 'box2d') {
+            if (button === 'continuous') {
+                assert.deepEqual(await readSwitches(), [false, true]);
+                assert.match(state.continuous, /关/);
                 assert.match(defaults.Result, /被薄墙拦住/);
                 assert.match(state.Result, /穿过薄墙/);
             }
             if (button === 'position' || button === 'velocity') assert.match(state[button], / 1$/);
-            if (button === 'continuous' && backend === 'box2d-wasm') assert.match(state.continuous, /不支持/);
             if (button === 'position') reduced = state.Result;
             if (button === 'warm') {
-                assert.match(state.warm, backend === 'box2d' ? /关/ : /不支持/);
+                assert.deepEqual(await readSwitches(), [false, false]);
+                assert.match(state.warm, /关/);
                 cold = state.Result;
-                if (backend === 'box2d') assert.notEqual(cold, reduced);
-                else assert.equal(cold, reduced);
+                assert.notEqual(cold, reduced);
             }
             if (button === 'retry') assert.equal(state.Result, cold);
-            if (button === 'reset') assert.equal(state.Result, defaults.Result);
+            if (button === 'reset') {
+                assert.deepEqual(await readSwitches(), [true, true]);
+                assert.equal(state.Result, defaults.Result);
+            }
         }
     }
+    assert.equal(wasmResponses.size > 0, backend === 'box2d-wasm', 'Unexpected Box2D WASM download in Chrome');
+    for (const url of wasmResponses) t.diagnostic('Box2D WASM loaded from ' + url);
     assert.deepEqual(errors, []);
 });
