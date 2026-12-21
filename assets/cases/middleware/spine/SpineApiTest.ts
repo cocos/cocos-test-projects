@@ -4,7 +4,7 @@ const { ccclass, property } = _decorator;
 @ccclass('SpineApiTest')
 export class SpineApiTest extends Component {
 
-    @property({ type: sp.Skeleton })
+    @property({ type: sp?.Skeleton ?? Component })
     skeleton: sp.Skeleton = null!;
 
     start() {

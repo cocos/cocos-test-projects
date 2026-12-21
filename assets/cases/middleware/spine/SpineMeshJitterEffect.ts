@@ -3,7 +3,7 @@ const { ccclass, property } = _decorator;
 
 @ccclass('SpineMeshJitterEffect')
 export class SpineMeshJitterEffect extends Component {
-    @property({type: sp.Skeleton})
+    @property({ type: sp?.Skeleton ?? Component })
     skeleton:sp.Skeleton|null = null;
 
     private _maxEffect = 0;

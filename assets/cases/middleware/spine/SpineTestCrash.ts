@@ -4,13 +4,13 @@ const { ccclass, property } = _decorator;
 @ccclass('SpineTestCrash')
 export class SpineTestCrash extends Component {
 
-    @property({ type: sp.Skeleton })
+    @property({ type: sp?.Skeleton ?? Component })
     firstSpine!: sp.Skeleton;
 
-    @property({ type: sp.Skeleton })
+    @property({ type: sp?.Skeleton ?? Component })
     secondSpine!: sp.Skeleton;
 
-    @property({ type: sp.Skeleton })
+    @property({ type: sp?.Skeleton ?? Component })
     thirdSpine!: sp.Skeleton;
 
     @property({
