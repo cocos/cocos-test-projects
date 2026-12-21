@@ -1,0 +1,12 @@
+{
+  "package_version": 2,
+  "name": "physics-preview",
+  "version": "1.0.0",
+  "description": "Use the project's selected Box2D backend in Creator 3.8.4 preview.",
+  "main": "./main.js",
+  "contributions": {
+    "messages": {
+      "engine:engine-modules-config-changed": { "methods": ["syncPreview"] }
+    }
+  }
+}
