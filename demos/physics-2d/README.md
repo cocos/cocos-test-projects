@@ -59,7 +59,21 @@
 2. 将速度和位置迭代都调到 1，记录堆高与重叠量。关闭热启动，再比较两组结果。
 3. 按当前参数重跑，应得到相同结果。恢复初始设置后，小球应再次被拦住，堆叠也恢复。跨后端比较变化趋势，数值允许有差异。
 
-WASM 实验需要同时更新引擎适配层和 `cocos-engine-external/emscripten/box2d` 中配套的二进制、asm.js 回退包及类型声明。更换依赖后在 Creator 中执行 **开发者 → 编译引擎**，等编译完成再刷新页面。已发布的 `v4.0.0-10`、`v4.0.0-11` 没有导出这两个开关，仍可使用两项迭代设置。旧包上 `supportsSolverOption` 会返回 `false`，示例显示“不支持”，业务代码应先查询再调用 `configureSolver`。
+### 确认实际加载的 Box2D v2
+
+JS、配套的 WASM / asm.js 和原生 JSB 均可调节速度迭代、位置迭代、连续碰撞和热启动。两项迭代默认各为 10，两个开关默认开启。使用自己的原生绑定或旧依赖时，先用 `supportsSolverOption()` 逐项查询。Builtin 没有刚体求解器。`PhysicsFixedUpdate` 不依赖这些开关。
+
+1. 通过 Dashboard 打开项目，使用包含 [引擎 #531](https://github.com/cocos/cocos4/pull/531) 的自定义引擎。WASM 和 asm.js 使用 [external `v4.0.0-11`](https://github.com/cocos/cocos-engine-external/releases/tag/v4.0.0-11) 中包含 [#529](https://github.com/cocos/cocos-engine-external/pull/529) 的版本。该标签曾更新，应核对提交 `32d2eb6a` 或发布页的文件校验值。旧版 `-10` 和更新前的 `-11` 只有迭代次数可调。
+2. 如果预览仍显示 **不支持**，先确认右上角是 **Box2D v2 · WASM**。检查浏览器网络请求中的 `box2d.release.wasm.wasm`，本版文件大小为 179,828 字节。使用旧缓存时刷新引擎的 `native/external` 和 CI 依赖缓存，执行 **开发者 → 编译引擎**，待编译结束再重新预览。使用官方新版包无需手动替换单个文件。
+3. 在浏览器中测试 JS 和 WASM。验证 JSB 时运行原生构建，检查场景显示 **Box2D v2 · JSB**。比较堆高时保持连续碰撞设置相同。
+
+第 90 步的参考读数如下。速度和位置迭代各为 1，连续碰撞关闭，小球应穿过薄墙。具体数值会随平台和实现略有变化。
+
+| 后端 | 开启热启动 | 关闭热启动 |
+| --- | ---: | ---: |
+| JS | 235.8 px | 108.4 px |
+| WASM | 234.5 px | 106.4 px |
+| macOS arm64 JSB | 234.5 px | 106.4 px |
 
 ## 自动复测
 
