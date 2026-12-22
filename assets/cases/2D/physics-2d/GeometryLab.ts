@@ -6,6 +6,7 @@ type Point = { x: number; y: number };
 type Shape = cc.BoxCollider2D | cc.CircleCollider2D | cc.PolygonCollider2D;
 type Spec = Point & ({ width: number; height: number } | { radius: number } | { points: number[][] });
 const height = 360;
+const outlineWidth = 2;
 const aColor = '#78d4f4';
 const bColor = '#f2be76';
 const sharedColor = '#b5efb9';
@@ -62,7 +63,7 @@ function drawOutline (ctx: LabGraphics, shape: Shape, color: string) {
     ctx.fillStyle = color;
     ctx.fill(0.15);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = outlineWidth;
     ctx.stroke();
 }
 
@@ -99,7 +100,15 @@ export function createIntersectionLab (world: cc.Node, ui: LabControls, ctx: Lab
     function move (event: cc.EventTouch) {
         const at = event.getUILocation();
         const point = ui.view.convertToNodeSpaceAR(new cc.Vec3(at.x, at.y, 0));
-        b.node.setPosition(point.x, point.y, 0);
+        // All movable presets are centered on B. Leave room for the outline on each edge.
+        const bounds = b.worldAABB;
+        const insetX = (bounds.width + outlineWidth) / 2;
+        const insetY = (bounds.height + outlineWidth) / 2;
+        b.node.setPosition(
+            cc.math.clamp(point.x, insetX, ui.view.width - insetX),
+            cc.math.clamp(point.y, insetY, ui.view.height - insetY),
+            0,
+        );
         draw();
     }
     ui.view.node.on(cc.Node.EventType.TOUCH_START, move);

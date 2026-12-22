@@ -172,6 +172,20 @@ test('Creator 2D physics preview', async (t) => {
     if (builtin) {
         await open('BuiltinIntersections');
         await check('cross', /4 个边界交点/, /A .*B /);
+        async function checkCorner (upperRight) {
+            await tap('View', upperRight ? 634 : 6, upperRight ? 354 : 6);
+            const gaps = await page.evaluate(async () => {
+                const { find, UITransform, Collider2D } = await System.import('cc');
+                const view = find('Canvas/PhysicsLab/View').getComponent(UITransform);
+                const box = find('Simulation/轮廓 B').getComponent(Collider2D).worldAABB;
+                return [box.xMin, box.yMin, view.width - box.xMax, view.height - box.yMax];
+            });
+            assert.ok(gaps.every(gap => gap >= 1), 'The outline must stay inside the drawing area');
+            const i = upperRight ? 2 : 0;
+            assert.ok(gaps[i] <= 3 && gaps[i + 1] <= 3, 'The shape must reach the requested corner');
+        }
+        await checkCorner(false);
+        await checkCorner(true);
         await tap('View', 540, 180);
         await check('separate', /分离/);
         for (const [name, pattern] of [
@@ -180,6 +194,10 @@ test('Creator 2D physics preview', async (t) => {
         ]) {
             await tap('preset');
             await check(name, pattern);
+            if (name === 'inside') {
+                await checkCorner(false);
+                await checkCorner(true);
+            }
         }
         await tap('reset');
         await check('reset', /4 个边界交点/);

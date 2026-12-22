@@ -13,7 +13,7 @@
 | 场景 | 后端 | 操作与预期 |
 | --- | --- | --- |
 | [Physics2DLab](../../assets/cases/2D/physics-2d/Physics2DLab.scene) | Builtin 或 Box2D v2 | 检查器中选中 Canvas/DoubleBox，两个盒子的 Angle 分别为 −25°、35°。在预览里点击 Rotate A 或 Rotate B，只有对应的角度增加 15°。先 Reset 再 Open gap，Builtin 交点从 4 个变成 0 个，Box2D 的射线由 BLOCKED 变为 CLEAR。 |
-| [PhysicsBuiltinIntersections](../../assets/cases/2D/physics-2d/PhysicsBuiltinIntersections.scene) | Builtin | 点按或拖动 B。蓝色和橙色箭头表示两侧的切线。切换交叉、包含、共边、相切、圆周重合、凹多边形。完全包含时有重叠但没有边界交点。 |
+| [PhysicsBuiltinIntersections](../../assets/cases/2D/physics-2d/PhysicsBuiltinIntersections.scene) | Builtin | 点按或拖动 B。蓝色和橙色箭头表示两侧的切线。切换交叉、包含、共边、相切、圆周重合、凹多边形。完全包含时有重叠但没有边界交点。分别把盒子和圆拖到四边和四角，橙色描边应留在绘图区内，不遮挡结果。点击“恢复初始设置”后应显示 4 个交点。 |
 | [PhysicsBoxAngles](../../assets/cases/2D/physics-2d/PhysicsBoxAngles.scene) | Box2D v2 | 调整 A 的角度，观察 B 的命中点和法线保持不变。再旋转共用节点，两盒的世界角一起改变。 |
 | [PhysicsCompoundBody](../../assets/cases/2D/physics-2d/PhysicsCompoundBody.scene) | Box2D v2 | 暂停，圆形从 A 换绑到 B，两边的碰撞体数量由 3/1 变成 2/2，合计质量不变。继续运动，检查圆形跟随 B。 |
 
