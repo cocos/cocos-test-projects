@@ -81,6 +81,78 @@ test('Creator 2D physics preview', async (t) => {
         return labels;
     }
 
+    async function checkFixedFrames (hz, paused = false) {
+        const samples = await page.evaluate(async () => {
+            const { director, Director, find, Label, PhysicsSystem2D, Vec2 } = await System.import('cc');
+            const physics = PhysicsSystem2D.instance;
+            const ball = find('FixedBall');
+            const body = ball.getComponent('cc.RigidBody2D');
+            const label = find('Canvas/PhysicsLab/Result').getComponent(Label);
+            const samples = [];
+            for (let i = 0; i < 16; ++i) {
+                await new Promise(resolve => director.once(Director.EVENT_AFTER_DRAW, resolve));
+                const [, frames, steps, count] = label.string.match(/渲染 (\d+) 帧 +物理 (\d+) 步 +本帧 (\d+) 步/);
+                samples.push({
+                    frames: +frames, steps: +steps, count: +count, x: ball.worldPosition.x,
+                    bodyX: body?.getWorldCenter(new Vec2()).x, dt: physics.fixedTimeStep, auto: physics.autoSimulation,
+                });
+            }
+            return samples;
+        });
+        for (const [i, sample] of samples.entries()) {
+            assert.equal(sample.auto, !paused);
+            assert.equal(sample.dt, 1 / hz);
+            assert.ok(sample.count >= 0 && sample.count <= 8);
+            if (backend !== 'builtin') assert.ok(Math.abs(sample.bodyX - sample.x) < 0.01, 'Body and node diverged');
+            if (!i) continue;
+            const previous = samples[i - 1];
+            assert.equal(sample.frames, previous.frames + 1);
+            assert.equal(sample.steps - previous.steps, sample.count);
+            if (paused) assert.equal(sample.count, 0);
+            const travel = Math.abs(sample.x - previous.x);
+            assert.ok(travel <= sample.count * 192 / hz + 0.01, 'Ball moved without corresponding physics steps');
+        }
+        if (!paused) {
+            assert.ok(samples.some(s => s.x !== samples[0].x), 'Ball never moved');
+        }
+        t.diagnostic(JSON.stringify({ hz, paused, first: samples[0], last: samples.at(-1), counts: samples.map(s => s.count) }));
+    }
+
+    await open('FixedUpdate');
+    const { supported, registered } = await page.evaluate(async () => {
+        const { PhysicsComponent2D, find } = await System.import('cc');
+        const supported = typeof PhysicsComponent2D === 'function';
+        return { supported, registered: supported && !!find('Canvas/PhysicsLab').getComponent(PhysicsComponent2D) };
+    });
+    if (!supported) {
+        await check('unsupported', /当前引擎没有 PhysicsComponent2D/);
+        assert.notEqual(process.env.PHYSICS_FIXED_ONLY, '1', 'Recompile the custom engine with PhysicsComponent2D');
+        t.diagnostic('Older engine detected. Verified the compatibility message only for PhysicsFixedUpdate.');
+    } else {
+        assert.ok(registered, 'The sample must inherit PhysicsComponent2D');
+        await check('start', /30 Hz.*运行中.*dt = 33\.333 ms/);
+        await checkFixedFrames(30);
+        await tap('hz120');
+        await check('fast', /120 Hz.*运行中.*dt = 8\.333 ms/);
+        await checkFixedFrames(120);
+        await tap('pause');
+        await check('paused', /120 Hz.*已暂停.*本帧 0 步/);
+        await checkFixedFrames(120, true);
+        await tap('reset');
+        await check('reset', /30 Hz.*已暂停.*物理 0 步.*等待回调/, /橙球 X = 64\.0/);
+        await tap('pause');
+        await check('resumed', /30 Hz.*运行中.*dt = 33\.333 ms/);
+        await checkFixedFrames(30);
+        await tap('hz120');
+        await tap('hz30');
+        await check('slow', /30 Hz.*运行中.*dt = 33\.333 ms/);
+    }
+    if (process.env.PHYSICS_FIXED_ONLY === '1') {
+        assert.equal(wasmResponses.size > 0, backend === 'box2d-wasm', 'Unexpected Box2D WASM download in Chrome');
+        assert.deepEqual(errors, []);
+        return;
+    }
+
     await open('2DLab');
     const builtin = backend === 'builtin';
     const initial = builtin ? /Intersections +4/ : /BLOCKED/;

@@ -17,6 +17,23 @@
 | [PhysicsBoxAngles](../../assets/cases/2D/physics-2d/PhysicsBoxAngles.scene) | Box2D v2 | 调整 A 的角度，观察 B 的命中点和法线保持不变。再旋转共用节点，两盒的世界角一起改变。 |
 | [PhysicsCompoundBody](../../assets/cases/2D/physics-2d/PhysicsCompoundBody.scene) | Box2D v2 | 暂停，圆形从 A 换绑到 B，两边的碰撞体数量由 3/1 变成 2/2，合计质量不变。继续运动，检查圆形跟随 B。 |
 
+## 一帧里有几个物理步？
+
+打开 [PhysicsFixedUpdate](../../assets/cases/2D/physics-2d/PhysicsFixedUpdate.scene)，选择 Builtin 或 Box2D v2。需要引擎导出 `PhysicsComponent2D`。旧引擎会在本场景显示升级提示，其他场景仍可运行。
+
+青球在 `update(dt)` 中按帧时间移动。示例脚本继承 `PhysicsComponent2D`，在 `protected fixedUpdate(dt: number)` 中驱动橙球。计数和步长都直接取自[实际回调](../../assets/cases/2D/physics-2d/PhysicsFixedUpdate.ts)。Box2D 每步设置刚体速度，Builtin 只做碰撞检测，因此由回调按速度乘以步长移动节点。两球的目标速度均为每秒 192 个世界单位。
+
+| 操作 | 观察结果 |
+| --- | --- |
+| 选择 30 Hz | 每步约 33.333 ms，橙球每步前进 6.4 个单位。约 60 帧每秒时，图表中常见灰点和单步交替。 |
+| 选择 120 Hz | 每步约 8.333 ms，橙球每步前进 1.6 个单位。约 60 帧每秒时，一帧通常有两个物理步。 |
+| 暂停物理 | 青球和渲染计数继续前进，橙球停住，物理总步数不变，本帧步数为 0。 |
+| 暂停时重置，随后继续 | 橙球回到 X = 64，物理计数归零，频率恢复 30 Hz。继续后从起点出发。 |
+
+图表每列代表一帧，记录最近 60 帧，灰点表示该帧没有执行物理步。本实验允许每帧最多追赶 8 步。实际步数取决于帧间隔和累积时间，低帧率下两球可能出现距离差。切换频率会清空累积时间和图表，保留计数。
+
+自动模拟在 `lateUpdate` 之后、每次 2D 物理步开始之前调用已启用的 `PhysicsComponent2D` 组件的 `fixedUpdate(dt)`。普通 `Component` 即使有同名方法也不会收到回调。连续多个子步之间，Box2D 示例用 `getWorldCenter()` 判断方向，等帧末物理变换写回节点后再绘制。直接调用 `PhysicsSystem2D.step()` 或运行 3D 物理都不会触发这个回调。
+
 ## 对照默认缩放与跨节点绑定
 
 两个场景各有三个 64 × 32 的盒子，密度为 1。每行的探测点位于中心右侧 48 个世界单位。颜色与命中数来自物理世界的 `testPoint()`。
@@ -59,3 +76,9 @@ node --test demos/physics-2d/creator-playtest.cjs
 ```
 
 端口以本项目的预览地址为准。每次切换后端后把 `PHYSICS_BACKEND` 改为 `builtin`、`box2d` 或 `box2d-wasm`，同步更换可选的截图目录再运行。脚本按场景 UUID 访问 Creator，同时核对预览配置、运行时 `selector.id` 和 Chrome 是否下载了 Box2D 的 `.wasm` 文件。它会发送触摸输入、读取底层开关和画面标签，并检查运动结果。WASM 用例要求新绑定，旧包会在求解器测试中失败。脚本不修改项目设置。移动设备和原生 JSB 需另行验证。
+
+只复测固定步场景时，沿用上面的环境变量，执行以下命令。独立模式要求实际支持 `PhysicsComponent2D`。全量模式遇到旧引擎时会验证兼容提示并继续运行其余场景。
+
+```sh
+PHYSICS_FIXED_ONLY=1 node --test demos/physics-2d/creator-playtest.cjs
+```
