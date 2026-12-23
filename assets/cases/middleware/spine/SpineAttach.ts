@@ -7,7 +7,7 @@ const { ccclass, property } = _decorator;
 @ccclass('SpineAttach')
 export default class extends Component {
 
-    @property({ type: sp.Skeleton })
+    @property({ type: sp?.Skeleton ?? Component })
     skeleton: sp.Skeleton = null!;
 
     @property({ type: Node })

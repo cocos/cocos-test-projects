@@ -1,16 +1,16 @@
-import { _decorator, CCString, Component, sp } from 'cc';
+import { _decorator, Asset, CCString, Component, sp } from 'cc';
 const { ccclass, property } = _decorator;
 
 @ccclass('SpineVersionBind')
 export class SpineVersionBind extends Component {
 
-    @property({ type: sp.SkeletonData })
+    @property({ type: sp?.SkeletonData ?? Asset })
     skeletonData_3_8!: sp.SkeletonData;
 
-    @property({ type: sp.SkeletonData })
+    @property({ type: sp?.SkeletonData ?? Asset })
     skeletonData_4_2!: sp.SkeletonData;
 
-    @property({ type: sp.Skeleton })
+    @property({ type: sp?.Skeleton ?? Component })
     skeleton!: sp.Skeleton;
 
     @property({ type: CCString })
