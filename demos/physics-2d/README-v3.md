@@ -57,7 +57,7 @@ python3 -m http.server 48761 --bind 127.0.0.1 --directory build/physics-2d
 | --- | --- | --- |
 | 传送带 | 在 `PRE_SOLVE` 调用 `contact.setTangentSpeed()`，接触约束会推动货件。 | 在碰撞体上设置 `tangentSpeed`，由原生表面材质提供。 |
 | 自动开闸 | Demo 在每个固定步结束后读取 v2 关节反作用力，达到阈值即解除锁扣，再驱动闸门铰链。 | `Joint2D.breakForce` 使用求解子步检查阈值，Cocos 在固定步结束后派发 `BREAK`，并用同一逻辑驱动闸门铰链。 |
-| 撞击速度 | 用接触点相对速度在法线上的投影估算。 | `Contact2DType.HIT` 提供求解器报告的接近速度。两侧数值各有采样口径。 |
+| 撞击速度 | 用接触点相对速度在法线上的投影估算。 | `Physics2DEventType` 仅在 v3 构建中导出。确认 `supportsHitEvents` 后，监听 `Physics2DEventType.HIT` 读取求解器报告的接近速度。两侧数值各有采样口径。 |
 | 滚动阻力、平移轴锁 | 可施加阻转力矩或通过关节构造近似效果。 | v3 提供原生 `rollingResistance` 和 `lockPositionY`。 |
 
 在这个 Web 对照中，v2 通过 WASM 绑定的 `GetReactionForce()` 在步末采样。v3 的阈值检查发生在求解子步中，所以临界值附近的结果可能不同。

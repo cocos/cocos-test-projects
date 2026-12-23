@@ -168,6 +168,7 @@ export function createScenario (cc, scene, experiment, options) {
             };
         };
     } else if (experiment === 'surface') {
+        if (!physics.supportsHitEvents) throw new Error('Surface impact events require Box2D v3.');
         physics.configureSolver({ hitEventThreshold: options.hitThreshold });
         addBox(addBody(320, 95), 566, 18, surfaceColor, {
             // Keep the first impact from bringing every friction mix up to belt speed.
@@ -180,7 +181,7 @@ export function createScenario (cc, scene, experiment, options) {
         const box = addBox(body, 30, 30, sampleColor, { friction: 1, enableHitEvents: true });
         let hits = 0;
         let hitSpeed = 0;
-        box.on(cc.Contact2DType.HIT, (_self, _other, hit) => {
+        box.on(cc.Physics2DEventType.HIT, (_self, _other, hit) => {
             hits++;
             hitSpeed = Math.max(hitSpeed, hit.approachSpeed);
         });

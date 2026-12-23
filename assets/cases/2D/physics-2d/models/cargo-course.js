@@ -141,7 +141,7 @@ export function createCargoCourse (cc, scene, options = {}) {
     if (v3Hit) {
         system.configureSolver({ hitEventThreshold: hitThreshold });
         door.enableHitEvents = true;
-        door.on(cc.Contact2DType.HIT, (_self, other, hit) => {
+        door.on(cc.Physics2DEventType.HIT, (_self, other, hit) => {
             if (!parts.includes(other)) return;
             recordImpact(hit.point, hit.approachSpeed);
         });
