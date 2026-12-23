@@ -1,16 +1,16 @@
-import { _decorator, Component, Node, resources, sp, Texture2D } from 'cc';
+import { _decorator, Asset, Component, Node, resources, sp, Texture2D } from 'cc';
 const { ccclass, property } = _decorator;
 
 @ccclass('SpineAttachment')
 export class SpineAttachment extends Component {
 
-    @property({type: sp.Skeleton})
+    @property({ type: sp?.Skeleton ?? Component })
     skeletonComponent!: sp.Skeleton;
 
-    @property({ type: sp.SkeletonData })
+    @property({ type: sp?.SkeletonData ?? Asset })
    skeletonData_3_8_tmp!: sp.SkeletonData;
 
-   @property({ type: sp.SkeletonData })
+   @property({ type: sp?.SkeletonData ?? Asset })
    skeletonData_4_2_tmp!: sp.SkeletonData;
 
     private _oldAttachment: sp.Attachment | null = null;

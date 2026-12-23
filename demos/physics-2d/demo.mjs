@@ -446,7 +446,7 @@ async function start () {
     };
     function dragOutline (event) {
         const point = pointerToScene(event);
-        geometry.moveB(point.x, point.y);
+        geometry.moveB(point.x, point.y, view);
         refreshGeometry();
     }
 

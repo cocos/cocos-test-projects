@@ -6,7 +6,7 @@ const { ccclass, property } = _decorator;
 export class SpineSkin extends Component {
 
 
-    @property({type:sp.Skeleton})
+    @property({ type: sp?.Skeleton ?? Component })
     spine: sp.Skeleton|null = null;
 
     skinId: number = 0;

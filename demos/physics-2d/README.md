@@ -1,99 +1,100 @@
-# 2D 物理试验场
+# Creator 2D 物理实验
 
-## 在 Creator 里运行
+先用包含 [cocos4 #531](https://github.com/cocos/cocos4/pull/531) 的引擎打开测试项目。从 [assets/cases/2D/physics-2d](../../assets/cases/2D/physics-2d) 双击场景并预览。在 **项目 → 项目设置 → 功能裁剪 → 2D 物理系统** 中选择后端。等待编译结束，重新预览。画面标题或右上角显示正在运行的 Builtin、JS、WASM 或 JSB。某个实验需要其他后端时，画面会提示如何切换。
 
-使用包含 [cocos4 #483](https://github.com/cocos/cocos4/pull/483) 的自定义引擎。打开 [assets/cases/2D/physics-2d](../../assets/cases/2D/physics-2d)，双击场景并预览。关卡和实验都有自己的 `.scene`，可直接触摸或点击。无需先运行下面的网页构建脚本。
+这里介绍 Builtin 和 Box2D v2 的 8 个基础场景。使用支持 Box2D v3 的引擎时，另有 [9 个关卡及专项实验、v2 与 v3 对照步骤](README-v3.md)。
 
-项目默认选用 Builtin，建议先打开 **PhysicsBuiltinIntersections**，拖动轮廓 B。体验两关时，在 **项目设置 → 功能裁剪 → 2D 物理系统** 中选择 Box2D v2 或 v3，重新预览或构建。构建用例合集时将这些场景加入构建列表，进入 **TestList → 2D** 选择场景。选择不支持该实验的后端时，场景会显示切换提示。
+### Creator 3.8.4 预览
 
-| Creator 场景 | 操作主题 | 后端 |
+3.8.4 还会根据偏好设置中实验室的 Box2D WASM 开关决定预览加载哪个模块。这个开关可能与自定义引擎的功能裁剪选项不同。请在 **扩展 → 扩展管理器 → 已安装扩展** 中确认 [physics-preview](../../extensions/physics-preview/main.js) 已启用。新放入扩展时可先刷新列表。扩展在加载和模块配置变更时同步当前项目的本地偏好，保留其他项目的全局设置。作用范围限于 Creator 3.8.4 和提供独立 JS、WASM 选项的自定义引擎。Builtin 不需要这个开关。
+
+物理场景可以关闭 Spine。项目加载时也会执行其他场景脚本的属性装饰器，Spine 示例在模块缺失时使用基础属性类型，避免在物理场景启动前报错。需要运行 Spine 示例时，请在功能裁剪中选回对应版本。
+
+## 从双盒开始
+
+| 场景 | 后端 | 操作与预期 |
 | --- | --- | --- |
-| [Physics2DLab](../../assets/cases/2D/physics-2d/Physics2DLab.scene) | 同节点双盒与开缝 | Builtin / v2 / v3 |
-| [PhysicsCargoStation](../../assets/cases/2D/physics-2d/PhysicsCargoStation.scene) | 货运站 | v2 / v3 |
-| [PhysicsRescuePassage](../../assets/cases/2D/physics-2d/PhysicsRescuePassage.scene) | 狭道救援 | v2 / v3 |
-| [PhysicsShapeQuery](../../assets/cases/2D/physics-2d/PhysicsShapeQuery.scene) | 射线、扫掠与胶囊 | v2 / v3 |
-| [PhysicsMaterials](../../assets/cases/2D/physics-2d/PhysicsMaterials.scene) | 弹性、摩擦与求解设置 | v2 / v3 |
-| [PhysicsJoints](../../assets/cases/2D/physics-2d/PhysicsJoints.scene) | 六种关节 | v2 / v3 |
-| [PhysicsCollisionFilters](../../assets/cases/2D/physics-2d/PhysicsCollisionFilters.scene) | 传感器与碰撞分组 | v2 / v3 |
-| [PhysicsCompoundBody](../../assets/cases/2D/physics-2d/PhysicsCompoundBody.scene) | 复合刚体与换绑 | v2 / v3 |
-| [PhysicsBoxAngles](../../assets/cases/2D/physics-2d/PhysicsBoxAngles.scene) | 独立角度与射线命中 | v2 / v3 |
-| [PhysicsBuiltinIntersections](../../assets/cases/2D/physics-2d/PhysicsBuiltinIntersections.scene) | 世界交点与双侧切线 | Builtin |
-| [PhysicsSurfaceMaterial](../../assets/cases/2D/physics-2d/PhysicsSurfaceMaterial.scene) | 表面材质与撞击 | v3 |
-| [PhysicsBreakableJoint](../../assets/cases/2D/physics-2d/PhysicsBreakableJoint.scene) | 关节断裂与修复 | v3 |
-| [PhysicsWorkerTrajectory](../../assets/cases/2D/physics-2d/PhysicsWorkerTrajectory.scene) | Worker 轨迹预测 | v3 Web |
+| [Physics2DLab](../../assets/cases/2D/physics-2d/Physics2DLab.scene) | Builtin 或 Box2D v2 | 检查器中选中 Canvas/DoubleBox，两个盒子的 Angle 分别为 −25°、35°。在预览里点击 Rotate A 或 Rotate B，只有对应的角度增加 15°。先 Reset 再 Open gap，Builtin 交点从 4 个变成 0 个，Box2D 的射线由 BLOCKED 变为 CLEAR。 |
+| [PhysicsBuiltinIntersections](../../assets/cases/2D/physics-2d/PhysicsBuiltinIntersections.scene) | Builtin | 点按或拖动 B。蓝色和橙色箭头表示两侧的切线。切换交叉、包含、共边、相切、圆周重合、凹多边形。完全包含时有重叠但没有边界交点。分别把盒子和圆拖到四边和四角，橙色描边应留在绘图区内，不遮挡结果。点击“恢复初始设置”后应显示 4 个交点。 |
+| [PhysicsBoxAngles](../../assets/cases/2D/physics-2d/PhysicsBoxAngles.scene) | Box2D v2 | 调整 A 的角度，观察 B 的命中点和法线保持不变。再旋转共用节点，两盒的世界角一起改变。 |
+| [PhysicsCompoundBody](../../assets/cases/2D/physics-2d/PhysicsCompoundBody.scene) | Box2D v2 | 暂停，圆形从 A 换绑到 B，两边的碰撞体数量由 3/1 变成 2/2，合计质量不变。继续运动，检查圆形跟随 B。 |
 
-- 在 **Physics2DLab** 中，选中 `Canvas/DoubleBox` 查看两个碰撞体的角度。预览时点击 **Rotate A** 或 **Rotate B**，对应盒子的局部角度增加 15°。以初始角度打开间隙时，Builtin 的交点从 4 个变为 0 个。两个 Box2D 版本中射线均可通过，v3 半径为 46 的圆仍会被挡住。
-- 另外 12 个场景通过 `PhysicsLab` 组件创建物理对象和操作面板。点击参数按钮循环切换数值，点击主操作按钮运行。选择 **恢复初始设置** 可以重试。关卡与网页对照共用 [物理模型](../../assets/cases/2D/physics-2d/models)。
-- **PhysicsWorkerTrajectory** 需要启用 Worker 和 WorkerPool，并使用支持 Web Workers、WebAssembly 和资源计时的浏览器。它从 Web 构建中已加载的 v3 WASM 地址获取模块。若预览环境未提供该地址，请用 Web Mobile 构建运行。
-- 射线与扫掠场景中，v2 可投射射线、落下盒子。v3 还可投射圆、盒或胶囊，落下胶囊。狭道场景两端默认都是盒形，v3 可以额外开启或关闭辅助停车。
+## 一帧里有几个物理步？
 
-## 运行 Web 实验
+打开 [PhysicsFixedUpdate](../../assets/cases/2D/physics-2d/PhysicsFixedUpdate.scene)，选择 Builtin 或 Box2D v2。需要引擎导出 `PhysicsComponent2D`。旧引擎会在本场景显示升级提示，其他场景仍可运行。
 
-先在引擎仓库安装依赖并获取配套的 `cocos-engine-external`。从本仓库根目录执行以下命令。如果引擎位于同级的 `../cocos4`，可以省略第一行。
+青球在 `update(dt)` 中按帧时间移动。示例脚本继承 `PhysicsComponent2D`，在 `protected fixedUpdate(dt: number)` 中驱动橙球。计数和步长都直接取自[实际回调](../../assets/cases/2D/physics-2d/PhysicsFixedUpdate.ts)。Box2D 每步设置刚体速度，Builtin 只做碰撞检测，因此由回调按速度乘以步长移动节点。两球的目标速度均为每秒 192 个世界单位。
 
-```sh
-export ENGINE_ROOT=/path/to/cocos4
-node demos/physics-2d/build.cjs
-node --test demos/physics-2d/trajectory.test.mjs
-python3 -m http.server 48761 --bind 127.0.0.1 --directory build/physics-2d
-```
-
-打开 [单独操作与调参](http://127.0.0.1:48761/) 或 [并排对照](http://127.0.0.1:48761/compare.html)。构建脚本使用指定引擎的 ccbuild，分别生成 Builtin、Box2D v2 WASM 和 Box2D v3 WASM。对照页把相同输入发送到两个独立页面，每页只运行一套后端。物理步长为 1/60 秒。输出目录 `build/physics-2d` 中的引擎和 WASM 均可重新生成。
-
-## 可玩关卡
-
-| 关卡 | 两版共有的玩法 | v3 可直接验证的能力 |
-| --- | --- | --- |
-| 货运站 | 发车给复合货件一个冲量，重力使其落到同速传送带。锁扣受力越过相同阈值时开闸，货件进入收货 Sensor。两版都可补推或手动开闸。 | 表面带速、撞击接近速度和关节过载事件由引擎提供。单独试玩可打开滚动阻力和传送段 Y 轴锁。 |
-| 狭道救援 | 点击画布设置目标后驶向目标，通过两处偏轴挡板，先取得信标再进入泊位。过程使用实际刚体、射线、接触和 Sensor。 | 胶囊扫掠看见中心射线错过的障碍，可以在实际接触之前停车。切换盒形可用与 v2 同尺寸的探头对照，切换圆形则可通过原来的直行缝隙。 |
-
-货运站的默认对照使用同一份关卡布置、发车力度 3、带速 2.5 m/s 和开闸阈值 16 N。滚动阻力为 0，Y 轴导向关闭。点「同时发车」可观察两侧的货件都在过载后开闸并进入收货区。阈值改成 0 后，两侧都由手动开闸。改带速或阈值会同步重置场景。
-
-| 效果 | v2 的实现 | v3 的实现 |
-| --- | --- | --- |
-| 传送带 | 在 `PRE_SOLVE` 调用 `contact.setTangentSpeed()`，接触约束会推动货件。 | 在碰撞体上设置 `tangentSpeed`，由原生表面材质提供。 |
-| 自动开闸 | Demo 在每个固定步结束后读取 v2 关节反作用力，达到阈值即解除锁扣，再驱动闸门铰链。 | `Joint2D.breakForce` 使用求解子步检查阈值，Cocos 在固定步结束后派发 `BREAK`，并用同一逻辑驱动闸门铰链。 |
-| 撞击速度 | 用接触点相对速度在法线上的投影估算。 | `Contact2DType.HIT` 提供求解器报告的接近速度。两侧数值各有采样口径。 |
-| 滚动阻力、平移轴锁 | 可施加阻转力矩或通过关节构造近似效果。 | v3 提供原生 `rollingResistance` 和 `lockPositionY`。 |
-
-在这个 Web 对照中，v2 通过 WASM 绑定的 `GetReactionForce()` 在步末采样。v3 的阈值检查发生在求解子步中，所以临界值附近的结果可能不同。
-
-[狭道救援](http://127.0.0.1:48761/compare.html?scenario=probe) 默认两边均用 28 × 52 的盒形。点击「同时驶向目标」，两边的中心射线都能通过。v2 实际接触挡板，v3 的脚本根据扫掠结果预留 6 像素停车。取消「v3 扫掠辅助停车」再试，两侧都会接触挡板，v3 仍报告扫掠命中。切换形状或辅助开关会同步重置两侧。
-
-重置后依次点击标记 1、2、3，每次选好航点再驶向目标，两个版本都能完成救援。
-
-## 专项实验
-
-| 实验 | 操作和预期现象 |
+| 操作 | 观察结果 |
 | --- | --- |
-| 射线、扫掠与胶囊 | 射线擦过障碍。v3 的圆、盒、胶囊扫掠命中并显示命中比例和法线。v3 胶囊与 v2 盒形下落均触发落地事件。 |
-| 摩擦、弹性与求解设置 | 右侧默认比左侧弹得高、滑得短。可单独调右侧的弹性和摩擦。v3 还可调求解子步，或把反弹阈值升至 12 m/s，观察这次下落的反弹消失。 |
-| 六种关节 | 同时观察距离、弹簧、固定、铰链、滑动和车轮。切换马达方向可反转铰链和滑块，修改频率可改变弹簧振动。 |
-| Sensor 与碰撞分组 | 默认圆体穿过 Sensor，收到一次进入和离开，再由闸门挡住。关闭闸门分组后应穿过闸门。关闭 Sensor 后应被第一个区域挡住。 |
-| 复合碰撞体与轴锁 | 翼板和独立圆形都绑定刚体 A，受力后随 A 移动。开启换绑后，圆形在运行中改挂到 B，A/B 的碰撞体数量由 3/1 变为 2/2，质量随之重新计算。v3 可选世界 X 或 Y 轴锁，检查 A 沿该轴的位移。 |
-| 表面材质与撞击 | 在 v3 中落到传送带上，比较正负切向速度和摩擦混合规则引起的位移。把撞击阈值升到 20 m/s 后，这次落地仍搬运物体，撞击计数应为零。 |
-| 可断裂关节 | 在 v3 中同时加载两个悬挂物。左侧默认的 4 N 阈值会触发一次断裂并落地，右侧 80 N 继续悬挂。点击修复按钮会关闭左侧阈值并重新启用原关节组件，左侧回到悬挂高度，断裂次数仍为 1。 |
-| Worker 轨迹预测 | 只在 v3 构建中提供。调整发射角和速度，用同一份快照分别在页面和 Worker 中运行，比较首次接触步、轨迹坐标和耗时。 |
-| Builtin 交点与切线 | 选择轮廓组合，在画布上点击或拖动 B。默认两个交叉盒子有四个交点。蓝色和橙色箭头分别表示 A 和 B 的切线，画布下方显示坐标与单位方向。 |
-| 同节点双盒独立角度 | 在 Box2D v2 或 v3 调 A 的局部角，比较 A 的实际射线命中点和法线。B 自己的姿态和命中值保持原值。修改共用节点角度时，两盒一起转动。 |
+| 选择 30 Hz | 每步约 33.333 ms，橙球每步前进 6.4 个单位。约 60 帧每秒时，图表中常见灰点和单步交替。 |
+| 选择 120 Hz | 每步约 8.333 ms，橙球每步前进 1.6 个单位。约 60 帧每秒时，一帧通常有两个物理步。 |
+| 暂停物理 | 青球和渲染计数继续前进，橙球停住，物理总步数不变，本帧步数为 0。 |
+| 暂停时重置，随后继续 | 橙球回到 X = 64，物理计数归零，频率恢复 30 Hz。继续后从起点出发。 |
 
-Worker 实验通过 Cocos `WorkerPool` 运行 64 次独立世界的轨迹预测。主场景的步进、同步查询和碰撞回调仍在主线程执行。Worker 往返包含消息传递及首次初始化的成本，请结合页面动画帧和计算耗时一起判断。
+图表每列代表一帧，记录最近 60 帧，灰点表示该帧没有执行物理步。本实验允许每帧最多追赶 8 步。实际步数取决于帧间隔和累积时间，低帧率下两球可能出现距离差。切换频率会清空累积时间和图表，保留计数。
 
-## 可选的浏览器回归
+自动模拟在 `lateUpdate` 之后、每次 2D 物理步开始之前调用已启用的 `PhysicsComponent2D` 组件的 `fixedUpdate(dt)`。普通 `Component` 即使有同名方法也不会收到回调。连续多个子步之间，Box2D 示例用 `getWorldCenter()` 判断方向，等帧末物理变换写回节点后再绘制。直接调用 `PhysicsSystem2D.step()` 或运行 3D 物理都不会触发这个回调。
 
-保持上面的本地服务运行。在装有 Chrome 和 Node.js 20 或更高版本的环境中，另开终端，从仓库根目录执行以下命令。浏览器测试依赖单独装在忽略提交的构建目录下。
+## 对照默认缩放与跨节点绑定
+
+两个场景各有三个 64 × 32 的盒子，密度为 1。每行的探测点位于中心右侧 48 个世界单位。颜色与命中数来自物理世界的 `testPoint()`。
+
+- [PhysicsLegacyScale](../../assets/cases/2D/physics-2d/PhysicsLegacyScale.scene) 保留默认绑定。横向放大 A 后三个盒子都变宽，总质量从 6 变为 12，命中数从 0 变为 3。
+- [PhysicsScaleBinding](../../assets/cases/2D/physics-2d/PhysicsScaleBinding.scene) 从上到下依次为默认绑定、指定 B、指定 A。按下表操作，观察中间盒何时改变。
+
+| 操作 | 盒宽（上、中、下） | A / B 质量 | 命中 |
+| --- | --- | --- | --- |
+| 初始 | 64、64、64 | 4 / 2 | 0 |
+| A 横向放大至 2 倍 | 128、64、128 | 8 / 2 | 2 |
+| 中间盒执行 apply() | 128、128、128 | 8 / 4 | 3 |
+| 解除中间盒绑定 | 128、128、128 | 12 / 无碰撞体 | 3 |
+| 恢复初始设置 | 64、64、64 | 4 / 2 | 0 |
+
+显式绑定时，形状按目标刚体的局部坐标保存。缩放源节点 A 会重建属于 A 的两个夹具。显式调用 `apply()` 才会按源节点当前变换重新采样 B 上的中间盒。
+
+## 比较求解参数
+
+在 [PhysicsSolverOptions](../../assets/cases/2D/physics-2d/PhysicsSolverOptions.scene) 中，每次调整都会从相同初始条件重建实验，固定步长为 1/60 秒。等到第 90 步再比较。
+
+1. 在 JS、使用新绑定的 WASM 或支持这两个接口的原生 JSB 上运行。连续碰撞开启时，小球被厚度为 4 的薄墙拦住。关闭后，小球每步前进 32 个世界单位，穿过薄墙。
+2. 将速度和位置迭代都调到 1，记录堆高与重叠量。关闭热启动，再比较两组结果。
+3. 按当前参数重跑，应得到相同结果。恢复初始设置后，小球应再次被拦住，堆叠也恢复。跨后端比较变化趋势，数值允许有差异。
+
+### 确认实际加载的 Box2D v2
+
+JS、配套的 WASM / asm.js 和原生 JSB 均可调节速度迭代、位置迭代、连续碰撞和热启动。两项迭代默认各为 10，两个开关默认开启。使用自己的原生绑定或旧依赖时，先用 `supportsSolverOption()` 逐项查询。Builtin 没有刚体求解器。`PhysicsFixedUpdate` 不依赖这些开关。
+
+1. 通过 Dashboard 打开项目，使用包含 [引擎 #531](https://github.com/cocos/cocos4/pull/531) 的自定义引擎。WASM 和 asm.js 使用 [external `v4.0.0-11`](https://github.com/cocos/cocos-engine-external/releases/tag/v4.0.0-11) 中包含 [#529](https://github.com/cocos/cocos-engine-external/pull/529) 的版本。该标签曾更新，应核对提交 `32d2eb6a` 或发布页的文件校验值。旧版 `-10` 和更新前的 `-11` 只有迭代次数可调。
+2. 如果预览仍显示 **不支持**，先确认右上角是 **Box2D v2 · WASM**。检查浏览器网络请求中的 `box2d.release.wasm.wasm`，本版文件大小为 179,828 字节。使用旧缓存时刷新引擎的 `native/external` 和 CI 依赖缓存，执行 **开发者 → 编译引擎**，待编译结束再重新预览。使用官方新版包无需手动替换单个文件。
+3. 在浏览器中测试 JS 和 WASM。验证 JSB 时运行原生构建，检查场景显示 **Box2D v2 · JSB**。比较堆高时保持连续碰撞设置相同。
+
+第 90 步的参考读数如下。速度和位置迭代各为 1，连续碰撞关闭，小球应穿过薄墙。具体数值会随平台和实现略有变化。
+
+| 后端 | 开启热启动 | 关闭热启动 |
+| --- | ---: | ---: |
+| JS | 235.8 px | 108.4 px |
+| WASM | 234.5 px | 106.4 px |
+| macOS arm64 JSB | 234.5 px | 106.4 px |
+
+## 自动复测
+
+通过 Dashboard 打开本项目，等 Creator 完成导入。保持预览分辨率为项目设计尺寸 960 × 640。在测试项目根目录执行以下命令，使用本机 Chrome 和独立安装的 Playwright Core。
 
 ```sh
-npm install --prefix build --no-save playwright-core
-NODE_PATH="$PWD/build/node_modules" node --test demos/physics-2d/playtest.cjs
+TOOLS=$(mktemp -d)
+npm install --prefix "$TOOLS" playwright-core
+export NODE_PATH="$TOOLS/node_modules"
+export CREATOR_URL=http://localhost:7456/
+export PHYSICS_BACKEND=builtin
+export PHYSICS_REPORT="$TOOLS/screenshots/$PHYSICS_BACKEND"
+node --test demos/physics-2d/creator-playtest.cjs
 ```
 
-脚本覆盖 Builtin 交点、双盒独立角度、复合形状换绑、狭道辅助开关和断裂修复。可设置 `DEMO_URL` 指向其他本地服务地址。
+端口以本项目的预览地址为准。每次切换后端后把 `PHYSICS_BACKEND` 改为 `builtin`、`box2d` 或 `box2d-wasm`，同步更换可选的截图目录再运行。脚本按场景 UUID 访问 Creator，同时核对预览配置、运行时 `selector.id` 和 Chrome 是否下载了 Box2D 的 `.wasm` 文件。它会发送触摸输入、读取底层开关和画面标签，并检查运动结果。WASM 用例要求新绑定，旧包会在求解器测试中失败。脚本不修改项目设置。移动设备和原生 JSB 需另行验证。
 
-### 验证 Creator 构建
-
-将上表的场景加入 Web Mobile 的构建列表，以其中一个支持当前后端的场景作为启动场景。v3 构建同时勾选 Worker 和 WorkerPool。在构建输出目录启动 HTTP 服务，设置 `CREATOR_URL` 指向实际地址。在测试项目根目录执行以下命令，脚本会根据当前后端选择适用的关卡和实验，并通过 Chrome 触摸操作控件。
+只复测固定步场景时，沿用上面的环境变量，执行以下命令。独立模式要求实际支持 `PhysicsComponent2D`。全量模式遇到旧引擎时会验证兼容提示并继续运行其余场景。
 
 ```sh
-CREATOR_URL=http://127.0.0.1:8000/ NODE_PATH="$PWD/build/node_modules" node --test demos/physics-2d/creator-playtest.cjs
+PHYSICS_FIXED_ONLY=1 node --test demos/physics-2d/creator-playtest.cjs
 ```

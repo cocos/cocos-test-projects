@@ -7,7 +7,7 @@ const { ccclass, property } = _decorator;
 @ccclass('SpineMeshEffect')
 export default class extends Component {
 
-    @property({type: sp.Skeleton})
+    @property({ type: sp?.Skeleton ?? Component })
     skeleton:sp.Skeleton|null = null;
 
     private _swirlTime = 0;

@@ -1,9 +1,20 @@
-import { Color, Graphics, Label, Node, UITransform } from 'cc';
+import { Color, Graphics, Label, Node, selector, UITransform } from 'cc';
 
 const primary = new Color(32, 113, 109);
 const secondary = new Color(37, 56, 80);
 const white = new Color(229, 241, 252);
 const muted = new Color(165, 190, 216);
+
+export function backendName (): string {
+    switch (selector.id) {
+    case 'builtin': return 'Builtin';
+    case 'box2d': return 'Box2D v2 · JS';
+    case 'box2d-wasm': return 'Box2D v2 · WASM';
+    case 'box2d-jsb': return 'Box2D v2 · JSB';
+    case 'box2d-v3': return 'Box2D v3';
+    default: return selector.id;
+    }
+}
 
 export class LabControls {
     readonly view: UITransform;

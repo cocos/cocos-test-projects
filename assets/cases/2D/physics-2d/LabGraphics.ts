@@ -1,25 +1,18 @@
 import { Color, Graphics, Label, Node, UITransform } from 'cc';
 
 const height = 360;
-const defaults = {
-    fill: '#ffffff', stroke: '#ffffff', width: 1, alpha: 1,
-    font: '12px system-ui', align: 'left',
-    x: 0, y: 0, cos: 1, sin: 0,
-    dash: 0, gap: 0, left: -Infinity, right: Infinity,
-};
 
-/** The drawing subset used by the physics labs. Model coordinates start at the top left. */
+/** Model coordinates start at the top left. Reuse captions and colors across frames. */
 export class LabGraphics {
-    private readonly g: Graphics;
+    protected readonly g: Graphics;
     private readonly labels: Label[] = [];
     private readonly colors = new Map<string, Color>();
-    private readonly stack: (typeof defaults)[] = [];
-    private state = { ...defaults };
     private labelCount = 0;
-    private lastX = 0;
-    private lastY = 0;
-    private pendingRect: { x: number, y: number, w: number, h: number } | null = null;
-    private hasPath = false;
+    fillStyle = '#ffffff';
+    strokeStyle = '#ffffff';
+    lineWidth = 1;
+    font = '12px system-ui';
+    textAlign = 'left';
 
     constructor (private readonly node: Node) {
         this.g = this.child('Geometry').addComponent(Graphics);
@@ -35,30 +28,14 @@ export class LabGraphics {
     begin () {
         this.g.clear();
         this.labelCount = 0;
-        this.stack.length = 0;
-        Object.assign(this.state, defaults);
-        this.beginPath();
     }
 
     end () {
         for (let i = this.labelCount; i < this.labels.length; ++i) this.labels[i].node.active = false;
     }
 
-    get fillStyle () { return this.state.fill; }
-    set fillStyle (value: string) { this.state.fill = value; }
-    get strokeStyle () { return this.state.stroke; }
-    set strokeStyle (value: string) { this.state.stroke = value; }
-    get lineWidth () { return this.state.width; }
-    set lineWidth (value: number) { this.state.width = value; }
-    get globalAlpha () { return this.state.alpha; }
-    set globalAlpha (value: number) { this.state.alpha = value; }
-    get font () { return this.state.font; }
-    set font (value: string) { this.state.font = value; }
-    get textAlign () { return this.state.align; }
-    set textAlign (value: string) { this.state.align = value; }
-
-    private color (hex: string) {
-        const alpha = Math.round(255 * this.globalAlpha);
+    protected color (hex: string, opacity = 1) {
+        const alpha = Math.round(255 * opacity);
         const key = hex + ':' + alpha;
         let color = this.colors.get(key);
         if (!color) {
@@ -69,11 +46,89 @@ export class LabGraphics {
         return color;
     }
 
-    save () { this.stack.push({ ...this.state }); }
+    moveTo (x: number, y: number) { this.g.moveTo(x, height - y); }
+    lineTo (x: number, y: number) { this.g.lineTo(x, height - y); }
+    closePath () { this.g.close(); }
+    circle (x: number, y: number, radius: number) { this.g.circle(x, height - y, radius); }
+
+    fillRect (x: number, y: number, w: number, h: number) {
+        this.g.rect(x, height - y - h, w, h);
+        this.fill();
+    }
+
+    fill (opacity = 1) {
+        this.g.fillColor = this.color(this.fillStyle, opacity);
+        this.g.fill();
+    }
+
+    stroke () {
+        this.g.lineWidth = this.lineWidth;
+        this.g.strokeColor = this.color(this.strokeStyle);
+        this.g.stroke();
+    }
+
+    fillText (text: string, x: number, y: number) {
+        let label = this.labels[this.labelCount++];
+        if (!label) {
+            label = this.child('Caption').addComponent(Label);
+            label.useSystemFont = true;
+            label.enableOutline = true;
+            label.outlineColor = new Color(9, 20, 33, 225);
+            label.outlineWidth = 1;
+            this.labels.push(label);
+        }
+        const size = Number(/(\d+)px/.exec(this.font)?.[1]) || 12;
+        const anchor = this.textAlign === 'center' ? 0.5 : this.textAlign === 'right' ? 1 : 0;
+        label.node.active = true;
+        label.node.getComponent(UITransform)!.setAnchorPoint(anchor, 0.5);
+        label.node.setPosition(x, height - y + size * 0.35);
+        label.fontSize = size;
+        label.lineHeight = size + 4;
+        label.isBold = /600|700|bold/.test(this.font);
+        label.color = this.color(this.fillStyle);
+        label.string = text;
+    }
+}
+
+const courseStyle = {
+    fillStyle: '#ffffff', strokeStyle: '#ffffff', lineWidth: 1, globalAlpha: 1,
+    font: '12px system-ui', textAlign: 'left',
+};
+const origin = {
+    x: 0, y: 0, cos: 1, sin: 0,
+    dash: 0, gap: 0, left: -Infinity, right: Infinity,
+};
+
+/** Canvas operations used only by the shared course models. */
+export class CourseGraphics extends LabGraphics {
+    globalAlpha = 1;
+    private readonly stack: (typeof courseStyle & { state: typeof origin })[] = [];
+    private state = { ...origin };
+    private lastX = 0;
+    private lastY = 0;
+    private pendingRect: { x: number, y: number, w: number, h: number } | null = null;
+    private hasPath = false;
+
+    begin () {
+        super.begin();
+        this.stack.length = 0;
+        Object.assign(this, courseStyle);
+        Object.assign(this.state, origin);
+        this.beginPath();
+    }
+
+    protected color (hex: string, opacity = this.globalAlpha) {
+        return super.color(hex, opacity);
+    }
+
+    save () {
+        const { fillStyle, strokeStyle, lineWidth, globalAlpha, font, textAlign } = this;
+        this.stack.push({ fillStyle, strokeStyle, lineWidth, globalAlpha, font, textAlign, state: { ...this.state } });
+    }
 
     restore () {
         const previous = this.stack.pop();
-        if (previous) this.state = previous;
+        if (previous) Object.assign(this, previous);
     }
 
     translate (x: number, y: number) {
@@ -144,7 +199,9 @@ export class LabGraphics {
         this.state.gap = pattern[1] || 0;
     }
 
-    closePath () { this.g.close(); }
+    circle (x: number, y: number, radius: number) {
+        this.arc(x, y, radius, 0, Math.PI * 2);
+    }
 
     arc (cx: number, cy: number, radius: number, start: number, end: number) {
         if (end - start >= Math.PI * 2) this.g.circle(this.x(cx, cy), this.y(cx, cy), radius);
@@ -195,40 +252,17 @@ export class LabGraphics {
         this.stroke();
     }
 
-    fill () {
+    fill (opacity = this.globalAlpha) {
         this.drawRect();
-        if (!this.hasPath) return;
-        this.g.fillColor = this.color(this.fillStyle);
-        this.g.fill();
+        if (this.hasPath) super.fill(opacity);
     }
 
     stroke () {
         this.drawRect();
-        if (!this.hasPath) return;
-        this.g.lineWidth = this.lineWidth;
-        this.g.strokeColor = this.color(this.strokeStyle);
-        this.g.stroke();
+        if (this.hasPath) super.stroke();
     }
 
     fillText (text: string, x: number, y: number) {
-        let label = this.labels[this.labelCount++];
-        if (!label) {
-            label = this.child('Caption').addComponent(Label);
-            label.useSystemFont = true;
-            label.enableOutline = true;
-            label.outlineColor = new Color(9, 20, 33, 225);
-            label.outlineWidth = 1;
-            this.labels.push(label);
-        }
-        const size = Number(/(\d+)px/.exec(this.font)?.[1]) || 12;
-        const anchor = this.textAlign === 'center' ? 0.5 : this.textAlign === 'right' ? 1 : 0;
-        label.node.active = true;
-        label.node.getComponent(UITransform)!.setAnchorPoint(anchor, 0.5);
-        label.node.setPosition(this.x(x, y), this.y(x, y) + size * 0.35);
-        label.fontSize = size;
-        label.lineHeight = size + 4;
-        label.isBold = /600|700|bold/.test(this.font);
-        label.color = this.color(this.fillStyle);
-        label.string = text;
+        super.fillText(text, this.x(x, y), height - this.y(x, y));
     }
 }

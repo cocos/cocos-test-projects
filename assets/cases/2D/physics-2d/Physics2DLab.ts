@@ -1,4 +1,5 @@
 import { _decorator, BoxCollider2D, Color, Component, Graphics, Label, Node, PhysicsSystem2D, UITransform, Vec2 } from 'cc';
+import { backendName } from './LabControls';
 
 const { ccclass } = _decorator;
 const colors = [new Color(79, 222, 222), new Color(255, 166, 94)];
@@ -29,11 +30,10 @@ export class Physics2DLab extends Component {
 
         const physics = PhysicsSystem2D.instance;
         const builtin = physics.supportsColliderIntersections;
-        const backend = builtin ? 'Builtin' : physics.supportsShapeCast ? 'Box2D v3' : 'Box2D v2';
-        this.label('Title', 'Twin collider lab   /   ' + backend, 0, 274, 30);
+        this.label('Title', 'Twin collider lab   /   ' + backendName(), 0, 274, 30);
         const hint = builtin ? 'White dots mark intersections. Each colored line follows its box tangent.'
             : physics.supportsShapeCast ? 'Open the gap to compare a ray and a circle moving down the same line.'
-                : 'Open the gap to let the ray through. Switch to Box2D v3 to compare a circle cast.';
+                : 'Rotate the boxes or open the gap. The white dot marks where the ray stops.';
         this.label('Hint', hint, 0, 228, 19, muted);
         this.angles = [this.label('A', '', -300, 137, 24, colors[0]), this.label('B', '', 300, 137, 24, colors[1])];
         this.result = this.label('Result', '', 0, -196, 21);

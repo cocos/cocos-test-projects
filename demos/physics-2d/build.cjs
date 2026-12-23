@@ -20,8 +20,8 @@ async function build () {
             mangleProperties: false,
         });
     }
-    const pages = ['index.html', 'demo.mjs', 'compare.html', 'compare.mjs', 'trajectory-worker.mjs', 'style.css'];
-    const shared = ['cargo-course', 'probe-course', 'scenarios', 'geometry-lab', 'query', 'trajectory-core'];
+    const pages = ['index.html', 'demo.mjs', 'geometry-lab.mjs', 'compare.html', 'compare.mjs', 'trajectory-worker.mjs', 'style.css'];
+    const shared = ['cargo-course', 'probe-course', 'scenarios', 'query', 'trajectory-core'];
     await Promise.all([
         ...pages.map((file) => fs.copyFile(path.join(__dirname, file), path.join(output, file))),
         ...shared.map((name) => fs.copyFile(path.join(models, name + '.js'), path.join(output, name + '.mjs'))),
