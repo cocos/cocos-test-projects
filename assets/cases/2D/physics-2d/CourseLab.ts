@@ -79,7 +79,7 @@ export class CourseLab {
         const auto = p.autoSimulation;
         const gravity = p.gravity.clone();
         const masks = [1, 2, 4, 8].map(group => [group, p.collisionMatrix[group]]);
-        const startup = cc.settings.querySettings<cc.IPhysics2DSolverOptions>('physics', 'physics2D');
+        const startup = cc.settings.querySettings<cc.IBox2D3SolverOptions>('physics', 'physics2D');
         p.autoSimulation = false;
         this.restore = () => {
             p.autoSimulation = auto;

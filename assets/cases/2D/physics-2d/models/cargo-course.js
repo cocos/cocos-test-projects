@@ -28,7 +28,6 @@ export function createCargoCourse (cc, scene, options = {}) {
     const beltMode = v3Belt ? 'surface-material' : 'pre-solve';
     const gateMode = v3Break ? 'joint-event' : 'reaction-force';
     const impactMode = v3Hit ? 'hit-event' : 'pre-solve-estimate';
-    const useGuide = system.supportsMotionLocks && Boolean(options.guided);
     const fixtures = [];
     const parts = [];
     let launched = false;
@@ -73,8 +72,9 @@ export function createCargoCourse (cc, scene, options = {}) {
     );
     belt.body.enabledContactListener = true;
     if (v3Belt) {
-        belt.tangentSpeed = beltSpeed;
-        belt.rollingResistance = rollingResistance;
+        const surface = cc.Box2D3.collider(belt);
+        surface.tangentSpeed = beltSpeed;
+        surface.rollingResistance = rollingResistance;
         belt.apply();
     }
     box(bodyAt('接货平台', 551, 102).node, 128, 18, colors.steel, { friction: 0.025 });
@@ -82,6 +82,7 @@ export function createCargoCourse (cc, scene, options = {}) {
     box(bodyAt('左端护栏', 28, 137).node, 9, 60, colors.steel);
 
     const cargo = bodyAt('货物车', 78, 198, true);
+    const guide = system.supportsMotionLocks && options.guided ? cc.Box2D3.body(cargo) : undefined;
     cargo.gravityScale = 0;
     cargo.angularDamping = 1.4;
     cargo.enabledContactListener = true;
@@ -129,18 +130,19 @@ export function createCargoCourse (cc, scene, options = {}) {
     latch.anchor.set(0, -25);
     latch.autoCalcDistance = false;
     latch.maxLength = 56;
-    if (v3Break) latch.breakForce = breakForce;
-    latch.apply();
     if (v3Break) {
-        latch.on(cc.Joint2D.EventType.BREAK, breakGate);
+        const overload = cc.Box2D3.joint(latch);
+        overload.breakForce = breakForce;
+        overload.on(cc.Physics2DEventType.JOINT_BREAK, breakGate);
     }
+    latch.apply();
 
     door.on(cc.Contact2DType.BEGIN_CONTACT, (_self, other) => {
         if (parts.includes(other)) contactCount++;
     });
     if (v3Hit) {
         system.configureSolver({ hitEventThreshold: hitThreshold });
-        door.enableHitEvents = true;
+        cc.Box2D3.collider(door).enableHitEvents = true;
         door.on(cc.Physics2DEventType.HIT, (_self, other, hit) => {
             if (!parts.includes(other)) return;
             recordImpact(hit.point, hit.approachSpeed);
@@ -165,8 +167,8 @@ export function createCargoCourse (cc, scene, options = {}) {
     belt.on(cc.Contact2DType.BEGIN_CONTACT, (_self, other) => {
         if (!landed && parts.includes(other)) {
             landed = true;
-            if (useGuide) {
-                cargo.lockPositionY = true;
+            if (guide) {
+                guide.lockPositionY = true;
                 guideUsed = true;
             }
         }
@@ -237,7 +239,7 @@ export function createCargoCourse (cc, scene, options = {}) {
         }
         const position = cargo.node.worldPosition;
         lost ||= !delivered && position.y < 38;
-        if (cargo.lockPositionY && position.x >= guideEnd) cargo.lockPositionY = false;
+        if (guide?.lockPositionY && position.x >= guideEnd) guide.lockPositionY = false;
     }
 
     function update () {
@@ -275,7 +277,7 @@ export function createCargoCourse (cc, scene, options = {}) {
             rollingSpeed: Math.abs(cargo.angularVelocity).toFixed(2),
             impactSpeed: impactSpeed.toFixed(2),
             contactCount: String(contactCount),
-            guideLocked: String(cargo.lockPositionY),
+            guideLocked: String(guide?.lockPositionY ?? false),
             guideUsed: String(guideUsed),
         };
     }
@@ -302,8 +304,8 @@ export function createCargoCourse (cc, scene, options = {}) {
         ctx.strokeRect(receiver.x, y(receiver.y + receiver.height), receiver.width, receiver.height);
         ctx.setLineDash([]);
 
-        if (useGuide) {
-            ctx.strokeStyle = cargo.lockPositionY ? '#88eddb' : '#526b80';
+        if (guide) {
+            ctx.strokeStyle = guide.lockPositionY ? '#88eddb' : '#526b80';
             ctx.lineWidth = 2;
             ctx.setLineDash([6, 4]);
             ctx.beginPath();

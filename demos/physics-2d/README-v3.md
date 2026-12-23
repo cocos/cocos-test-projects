@@ -6,6 +6,8 @@
 
 项目默认选用 Builtin，建议先打开 **PhysicsBuiltinIntersections**，拖动轮廓 B。体验两关时，在 **项目设置 → 功能裁剪 → 2D 物理系统** 中选择 Box2D v2 或 v3，重新预览或构建。一次构建只选择一种后端。若要并排比较 v2 与 v3，可使用下文的独立 Web 对照页。选择不支持该实验的后端时，场景会显示切换提示。
 
+请使用浏览器预览 v3。Creator 默认原生模拟器的 Box2D 绑定仅支持 v2。需要验证 v3 的 JSB 路径时，请重新构建、编译并运行独立原生应用，确认 `USE_BOX2D_V3=ON`、`USE_BOX2D_JSB=OFF`。
+
 | Creator 场景 | 操作主题 | 后端 |
 | --- | --- | --- |
 | [Physics2DLab](../../assets/cases/2D/physics-2d/Physics2DLab.scene) | 同节点双盒与开缝 | Builtin / v2 / v3 |
@@ -44,6 +46,8 @@ python3 -m http.server 48761 --bind 127.0.0.1 --directory build/physics-2d
 
 打开 [单独操作与调参](http://127.0.0.1:48761/) 或 [并排对照](http://127.0.0.1:48761/compare.html)。构建脚本使用指定引擎的 ccbuild，分别生成 Builtin、Box2D v2 WASM 和 Box2D v3 WASM。对照页把相同输入发送到两个独立页面，每页只运行一套后端。物理步长为 1/60 秒。输出目录 `build/physics-2d` 中的引擎和 WASM 均可重新生成。
 
+自定义 ccbuild 脚本可参考 [build.cjs](build.cjs) 明确列出所需功能，v3 构建只选择 `physics-2d-box2d-v3` 作为 2D 后端。使用 `getFeatures().filter(...)` 时，保留兼容标记 `physics-2d-legacy-default` 会在构建和预览中裁掉 v3。若要从全量列表切换到 v3，请先移除所有以 `physics-2d-` 开头的项，再加入 `physics-2d-box2d-v3`。
+
 ## 可玩关卡
 
 | 关卡 | 两版共有的玩法 | v3 可直接验证的能力 |
@@ -55,10 +59,12 @@ python3 -m http.server 48761 --bind 127.0.0.1 --directory build/physics-2d
 
 | 效果 | v2 的实现 | v3 的实现 |
 | --- | --- | --- |
-| 传送带 | 在 `PRE_SOLVE` 调用 `contact.setTangentSpeed()`，接触约束会推动货件。 | 在碰撞体上设置 `tangentSpeed`，由原生表面材质提供。 |
-| 自动开闸 | Demo 在每个固定步结束后读取 v2 关节反作用力，达到阈值即解除锁扣，再驱动闸门铰链。 | `Joint2D.breakForce` 使用求解子步检查阈值，Cocos 在固定步结束后派发 `BREAK`，并用同一逻辑驱动闸门铰链。 |
-| 撞击速度 | 用接触点相对速度在法线上的投影估算。 | `Physics2DEventType` 仅在 v3 构建中导出。确认 `supportsHitEvents` 后，监听 `Physics2DEventType.HIT` 读取求解器报告的接近速度。两侧数值各有采样口径。 |
-| 滚动阻力、平移轴锁 | 可施加阻转力矩或通过关节构造近似效果。 | v3 提供原生 `rollingResistance` 和 `lockPositionY`。 |
+| 传送带 | 在 `PRE_SOLVE` 调用 `contact.setTangentSpeed()`，接触约束会推动货件。 | 设置 `Box2D3.collider(belt).tangentSpeed`，再调用 `belt.apply()` 更新表面材质。 |
+| 自动开闸 | Demo 在每个固定步结束后读取 v2 关节反作用力，达到阈值即解除锁扣，再驱动闸门铰链。 | 在 `Box2D3.joint(latch)` 上设置 `breakForce` 并监听 `Physics2DEventType.JOINT_BREAK`。求解器在子步中检查过载，脚本在固定步结束后驱动闸门铰链。 |
+| 撞击速度 | 用接触点相对速度在法线上的投影估算。 | 确认 `supportsHitEvents` 后，设置 `Box2D3.collider(door).enableHitEvents = true`，在闸门碰撞体上监听 `Physics2DEventType.HIT` 读取求解器报告的接近速度。两侧数值各有采样口径。 |
+| 滚动阻力、平移轴锁 | 可施加阻转力矩或通过关节构造近似效果。 | 在 `Box2D3.collider(belt)` 上设置 `rollingResistance`，在 `Box2D3.body(cargo)` 上设置 `lockPositionY`。 |
+
+共用脚本先查询 `PhysicsSystem2D.instance` 上的能力开关，再读取 `cc.Box2D3`、`cc.Physics2DEventType` 或 `cc.EPhysicsMaterialCombine2D`。这些接口只在 v3 构建中导出。具体调用可查看 [货运站](../../assets/cases/2D/physics-2d/models/cargo-course.js) 和 [专项实验](../../assets/cases/2D/physics-2d/models/scenarios.js)。
 
 在这个 Web 对照中，v2 通过 WASM 绑定的 `GetReactionForce()` 在步末采样。v3 的阈值检查发生在求解子步中，所以临界值附近的结果可能不同。
 

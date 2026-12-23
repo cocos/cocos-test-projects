@@ -127,8 +127,9 @@ export function createScenario (cc, scene, experiment, options) {
         model.objects.push({ collider: wheelShape, color: sampleColor });
         model.boundCircle = wheelShape;
         if (physics.supportsMotionLocks) {
-            a.lockPositionX = options.axisLock === 'x';
-            a.lockPositionY = options.axisLock === 'y';
+            const locks = cc.Box2D3.body(a);
+            locks.lockPositionX = options.axisLock === 'x';
+            locks.lockPositionY = options.axisLock === 'y';
         }
         a.linearVelocity = new cc.Vec2(2.2, 1.5);
         b.linearVelocity = new cc.Vec2(0.8, 0);
@@ -168,17 +169,18 @@ export function createScenario (cc, scene, experiment, options) {
             };
         };
     } else if (experiment === 'surface') {
-        if (!physics.supportsHitEvents) throw new Error('Surface impact events require Box2D v3.');
+        if (!physics.supportsHitEvents || !physics.supportsSurfaceMaterial) throw new Error('Surface impact events require Box2D v3.');
         physics.configureSolver({ hitEventThreshold: options.hitThreshold });
-        addBox(addBody(320, 95), 566, 18, surfaceColor, {
-            // Keep the first impact from bringing every friction mix up to belt speed.
-            friction: 0.01,
-            tangentSpeed: options.beltSpeed,
-            frictionCombine: cc.EPhysicsMaterialCombine2D[options.frictionMix],
-        });
+        // Keep the first impact from bringing every friction mix up to belt speed.
+        const belt = addBox(addBody(320, 95), 566, 18, surfaceColor, { friction: 0.01 });
+        const surface = cc.Box2D3.collider(belt);
+        surface.tangentSpeed = options.beltSpeed;
+        surface.frictionCombine = cc.EPhysicsMaterialCombine2D[options.frictionMix];
+        belt.apply();
         const body = addBody(320, 238, true);
         body.fixedRotation = true;
-        const box = addBox(body, 30, 30, sampleColor, { friction: 1, enableHitEvents: true });
+        const box = addBox(body, 30, 30, sampleColor, { friction: 1 });
+        cc.Box2D3.collider(box).enableHitEvents = true;
         let hits = 0;
         let hitSpeed = 0;
         box.on(cc.Physics2DEventType.HIT, (_self, _other, hit) => {
@@ -197,6 +199,7 @@ export function createScenario (cc, scene, experiment, options) {
             };
         };
     } else if (experiment === 'break') {
+        if (!physics.supportsJointBreakEvents) throw new Error('Joint overloads require Box2D v3.');
         addBox(addBody(320, 38), 540, 16);
         const suspended = [180, 460].map((x, i) => {
             const anchor = addBody(x, 268);
@@ -206,11 +209,12 @@ export function createScenario (cc, scene, experiment, options) {
             joint.connectedBody = anchor;
             joint.autoCalcDistance = false;
             joint.maxLength = 58;
-            joint.breakForce = i === 0 ? options.breakForce : 80;
+            const overload = cc.Box2D3.joint(joint);
+            overload.breakForce = i === 0 ? options.breakForce : 80;
             joint.apply();
-            const load = { body, joint, breaks: 0 };
-            joint.on(cc.Joint2D.EventType.BREAK, () => { load.breaks++; });
-            model.labels.push({ x, y: 306, text: joint.breakForce ? `断裂阈值 ${joint.breakForce} N` : '断裂阈值关闭' });
+            const load = { body, joint, overload, breaks: 0 };
+            overload.on(cc.Physics2DEventType.JOINT_BREAK, () => { load.breaks++; });
+            model.labels.push({ x, y: 306, text: overload.breakForce ? `断裂阈值 ${overload.breakForce} N` : '断裂阈值关闭' });
             model.anchors.push({ anchor, body, joint });
             return load;
         });
@@ -218,7 +222,7 @@ export function createScenario (cc, scene, experiment, options) {
         const [weak, strong] = suspended;
         model.repair = () => {
             // Reuse the broken joint component and keep the original event counter.
-            weak.joint.breakForce = 0;
+            weak.overload.breakForce = 0;
             weak.body.node.setWorldPosition(180, 210, 0);
             weak.body.linearVelocity = new cc.Vec2(0, 0);
             weak.body.wakeUp();
