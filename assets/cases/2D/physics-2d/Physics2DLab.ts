@@ -3,7 +3,9 @@ import { backendName } from './LabControls';
 
 const { ccclass } = _decorator;
 const colors = [new Color(79, 222, 222), new Color(255, 166, 94)];
+const sweep = new Color(195, 175, 255);
 const muted = new Color(155, 175, 202);
+const radius = 46;
 
 @ccclass('Physics2DLab')
 export class Physics2DLab extends Component {
@@ -30,7 +32,8 @@ export class Physics2DLab extends Component {
         const builtin = physics.supportsColliderIntersections;
         this.label('Title', 'Twin collider lab   /   ' + backendName(), 0, 274, 30);
         const hint = builtin ? 'White dots mark intersections. Each colored line follows its box tangent.'
-            : 'Rotate the boxes or open the gap. The white dot marks where the ray stops.';
+            : physics.supportsShapeCast ? 'Open the gap to compare a ray and a circle moving down the same line.'
+                : 'Rotate the boxes or open the gap. The white dot marks where the ray stops.';
         this.label('Hint', hint, 0, 228, 19, muted);
         this.angles = [this.label('A', '', -300, 137, 24, colors[0]), this.label('B', '', 300, 137, 24, colors[1])];
         this.result = this.label('Result', '', 0, -196, 21);
@@ -114,7 +117,7 @@ export class Physics2DLab extends Component {
             return;
         }
 
-        // Start above even a vertical box (half diagonal 126) to avoid starting inside a fixture.
+        // Start above even a vertical box (half diagonal 126) plus the sweep radius.
         const from = new Vec2(x, y + 180);
         const to = new Vec2(x, y - 130);
         const ray = physics.raycast(from, to)[0];
@@ -127,6 +130,17 @@ export class Physics2DLab extends Component {
         g.stroke();
         this.mark(0, (ray ? ray.point.y : to.y) - y, Color.WHITE);
         this.result.string = ray ? 'Ray   BLOCKED' : 'Ray   CLEAR';
+        if (physics.supportsShapeCast) {
+            const hit = physics.shapeCast({ type: 'circle', radius }, from, to)[0];
+            // The sweep fraction locates the circle center. The hit point lies on its rim.
+            const centerY = from.y + (to.y - from.y) * (hit ? hit.fraction : 1);
+            g.strokeColor = sweep;
+            g.lineWidth = 3;
+            g.circle(0, centerY - y, radius);
+            g.stroke();
+            if (hit) this.mark(hit.point.x - x, hit.point.y - y, sweep);
+            this.result.string += '      /      Circle r' + radius + (hit ? '   BLOCKED' : '   CLEAR');
+        }
     }
 
     private mark (x: number, y: number, color: Color) {

@@ -11,6 +11,7 @@ export function backendName (): string {
     case 'box2d': return 'Box2D v2 · JS';
     case 'box2d-wasm': return 'Box2D v2 · WASM';
     case 'box2d-jsb': return 'Box2D v2 · JSB';
+    case 'box2d-v3': return 'Box2D v3';
     default: return selector.id;
     }
 }

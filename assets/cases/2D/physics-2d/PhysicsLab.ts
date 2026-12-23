@@ -3,6 +3,7 @@ import { backendName, LabControls } from './LabControls';
 import { LabGraphics } from './LabGraphics';
 import { createBindingLab } from './BindingLab';
 import { createSolverLab } from './SolverLab';
+import { CourseLab, type CourseId } from './CourseLab';
 import { createBoxAngleLab, createIntersectionLab } from './GeometryLab';
 
 const { ccclass, property } = cc._decorator;
@@ -15,12 +16,20 @@ const cases = {
     legacy: ['默认绑定与缩放', '三个盒子都没有指定刚体。将节点横向放大，观察三个探测点与总质量。'],
 };
 type CaseId = keyof typeof cases;
+
+function isBaseCase (id: CaseId | CourseId): id is CaseId {
+    return Object.prototype.hasOwnProperty.call(cases, id);
+}
+
 const dt = 1 / 60;
 
 @ccclass('PhysicsLab')
 export class PhysicsLab extends cc.Component {
     @property({ visible: false })
-    caseId: CaseId = 'compound';
+    caseId: CaseId | CourseId = 'compound';
+
+    private course?: CourseLab;
+    get state () { return this.course?.state; }
 
     private simulation?: { step(): void; draw(): void; dispose(): void };
     private restore?: () => void;
@@ -31,8 +40,16 @@ export class PhysicsLab extends cc.Component {
         const p = cc.PhysicsSystem2D.instance;
         const id = this.caseId;
         const builtin = p.supportsColliderIntersections;
+        // The v3 compound experiment also exercises translation locks.
+        if (!isBaseCase(id) || (id === 'compound' && p.supportsShapeCast)) {
+            this.course = new CourseLab(this.node, id);
+            this.course.start();
+            return;
+        }
         const [title, hint] = cases[id];
-        const needs = id === 'intersections' ? (builtin ? '' : 'Builtin') : (builtin ? 'Box2D v2' : '');
+        const needs = id === 'intersections' ? (builtin ? '' : 'Builtin')
+            : id === 'box-angles' ? (builtin ? 'Box2D v2 或 v3' : '')
+            : (builtin || p.supportsShapeCast ? 'Box2D v2' : '');
         const ui = new LabControls(this.node, title, backendName(), needs ? '请切换本实验所需的物理后端。' : hint);
         if (needs) {
             ui.result.string = '在项目设置 → 功能裁剪 → 2D 物理系统中选择 ' + needs + '，然后重新预览。';
@@ -62,6 +79,7 @@ export class PhysicsLab extends cc.Component {
     }
 
     protected update (delta: number) {
+        if (this.course) return this.course.update(delta);
         if (!this.simulation) return;
         const p = cc.PhysicsSystem2D.instance;
         this.elapsed += Math.min(delta, dt * 5);
@@ -77,6 +95,7 @@ export class PhysicsLab extends cc.Component {
     }
 
     protected onDestroy () {
+        this.course?.dispose();
         this.simulation?.dispose();
         this.restore?.();
         if (cc.isValid(this.world, true)) this.world!.destroy();
