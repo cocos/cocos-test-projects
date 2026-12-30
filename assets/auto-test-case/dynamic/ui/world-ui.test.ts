@@ -1,4 +1,4 @@
-import { Camera, Canvas, director, EventTouch, input, Input, MeshRenderer, Node, Touch, UITransform, Vec3 } from 'cc';
+import { Camera, Canvas, CanvasSpace, director, EventTouch, input, Input, MeshRenderer, Node, Touch, UITransform, Vec2, Vec3 } from 'cc';
 // @ts-ignore Provided by the automation-framework extension.
 import { runScene, testCase, testClass, waitForFrames } from 'db://automation-framework/runtime/test-framework.mjs';
 import { screenshot_custom } from '../common/utils';
@@ -21,7 +21,7 @@ function check (condition: boolean, message: string): void {
 // Read the material actually selected for the panel. A config label cannot prove which code ran.
 function backend (): string {
     const canvases = director.getScene()!.getComponentsInChildren(Canvas);
-    const materials = canvases.map(c => c.node.getChildByName('World UI surface')
+    const materials = canvases.filter(c => c.space === CanvasSpace.WORLD).map(c => c.node.getChildByName('World UI surface')
         ?.getComponent(MeshRenderer)?.getSharedMaterial(0)?.effectAsset?.name);
     check(materials.length > 0, 'missing world Canvas');
     if (materials.every(name => name === 'builtin-unlit')) return 'direct';
@@ -92,10 +92,11 @@ export class WorldControlsTest {
     async localDrag () {
         await shot('center');
         const demo = director.getScene()!.getComponentInChildren(WorldControlsQA)!;
-        for (const x of [-240, 240]) {
+        // Interior samples catch conversion errors that the handle's endpoint clamp can hide.
+        for (const x of [-120, -240, 0, 120, 240]) {
             await gesture([project(demo.handle), project(demo.track.node, x)]);
             check(Math.abs(demo.handle.position.x - x) < 1, 'incorrect local X at ' + x);
-            await shot(x < 0 ? 'far' : 'near');
+            if (Math.abs(x) === 240) await shot(x < 0 ? 'far' : 'near');
         }
     }
 }
@@ -202,13 +203,21 @@ export class WorldLayoutTest {
     async reflow () {
         await shot('wide');
         const demo = director.getScene()!.getComponentInChildren(WorldLayoutQA)!;
+        const grid = demo.grid.getComponent(UITransform)!;
+        const background = demo.panel.node.getChildByName('Background')!.getComponent(UITransform)!;
         const tiles = demo.grid.node.children;
-        const firstRow = (): number => tiles.filter(t => Math.abs(t.position.y - tiles[0].position.y) < 1).length;
-        check(tiles.length === 6 && firstRow() === 3, 'expected three columns');
+        const checkLayout = (width: number, columns: number): void => {
+            check(demo.panel.width === width && background.width === width, 'background did not follow the panel');
+            check(grid.width === width - 56 && Math.abs(grid.node.position.x) < 1, 'expected two 28-unit margins');
+            const firstRow = tiles.filter(t => Math.abs(t.position.y - tiles[0].position.y) < 1);
+            check(tiles.length === 6 && firstRow.length === columns, 'expected ' + columns + ' columns');
+        };
+        checkLayout(536, 3);
         await tap(demo.resize.node);
-        check(demo.grid.getComponent(UITransform)!.width === 316, 'Widget did not preserve both margins');
-        check(tiles.length === 6 && firstRow() === 2, 'expected two columns');
+        checkLayout(372, 2);
         await shot('narrow');
+        await tap(demo.resize.node);
+        checkLayout(536, 3);
     }
 }
 
@@ -268,5 +277,31 @@ export class WorldDynamicTest {
         await tap(item);
         check(item.parent === demo.slots[0] && !demo.slots[1].children.length, 'transfer back to A failed');
         await shot('returned');
+    }
+}
+
+@runScene('WorldHUD')
+@testClass('WorldHUDTest')
+export class WorldHUDTest {
+    @testCase
+    async overlayInput () {
+        await shot('initial');
+        const scene = director.getScene()!;
+        const world = scene.getChildByName('World Canvas')!.getComponent(WorldPanelQA)!;
+        const hud = scene.getChildByName('HUD Canvas')!.getComponent(WorldPanelQA)!;
+        const overlay = hud.action.getComponent(UITransform)!;
+
+        // Both samples lie inside the same world button. Only the first is covered by the HUD.
+        const covered = project(world.action.node, 120, 40);
+        const exposed = project(world.action.node, -112, 0);
+        check(overlay.hitTest(new Vec2(covered.x, covered.y)), 'expected HUD overlap');
+        check(!overlay.hitTest(new Vec2(exposed.x, exposed.y)), 'expected an exposed world button');
+
+        await gesture([covered]);
+        check(hud.countLabel.string === '点击次数  1' && world.countLabel.string === '点击次数  0', 'HUD click leaked or missed');
+        await shot('hud');
+        await gesture([exposed]);
+        check(hud.countLabel.string === '点击次数  1' && world.countLabel.string === '点击次数  1', 'world click blocked or duplicated');
+        await shot('world');
     }
 }

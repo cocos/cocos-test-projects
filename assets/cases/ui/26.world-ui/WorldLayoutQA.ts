@@ -1,4 +1,4 @@
-import { _decorator, Button, Component, Label, Layout, UITransform, Widget } from 'cc';
+import { _decorator, Button, Component, Label, Layout, UITransform } from 'cc';
 
 const { ccclass, property } = _decorator;
 
@@ -13,8 +13,6 @@ export class WorldLayoutQA extends Component {
         this.resize.node.on(Button.EventType.CLICK, () => {
             const wide = this.panel.width === 536;
             this.panel.width = wide ? 372 : 536;
-            this.grid.getComponent(Widget)!.updateAlignment();
-            this.grid.updateLayout();
             this.status.string = wide ? '宽 372  ·  展开' : '宽 536  ·  收窄';
         });
     }
