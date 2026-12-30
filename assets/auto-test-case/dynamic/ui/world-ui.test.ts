@@ -1,4 +1,3 @@
-import * as cc from 'cc';
 import { Camera, Canvas, director, EventTouch, input, Input, MeshRenderer, Node, Touch, UITransform, Vec3 } from 'cc';
 // @ts-ignore Provided by the automation-framework extension.
 import { runScene, testCase, testClass, waitForFrames } from 'db://automation-framework/runtime/test-framework.mjs';
@@ -8,85 +7,81 @@ import { WorldControlsQA } from '../../../cases/ui/26.world-ui/WorldControlsQA';
 import { WorldRefreshQA } from '../../../cases/ui/26.world-ui/WorldRefreshQA';
 import { WorldCamerasQA } from '../../../cases/ui/26.world-ui/WorldCamerasQA';
 import { CanvasBoundsQA } from '../../../cases/ui/26.world-ui/CanvasBoundsQA';
-import { WorldPanelWidthQA } from '../../../cases/ui/26.world-ui/WorldPanelWidthQA';
 import { GlassDeckViewQA } from '../../../cases/ui/26.world-ui/GlassDeckViewQA';
+import { WorldDepthQA } from '../../../cases/ui/26.world-ui/WorldDepthQA';
 import { WorldLayoutQA } from '../../../cases/ui/26.world-ui/WorldLayoutQA';
-import { WorldWidgetsQA } from '../../../cases/ui/26.world-ui/WorldWidgetsQA';
+import { WorldScrollQA } from '../../../cases/ui/26.world-ui/WorldScrollQA';
 import { WorldMaskQA } from '../../../cases/ui/26.world-ui/WorldMaskQA';
 import { WorldDynamicQA } from '../../../cases/ui/26.world-ui/WorldDynamicQA';
-
-// The project imports test modules even when running an unrelated scene.
-const CanvasSpace = Reflect.get(cc, 'CanvasSpace') as typeof cc.CanvasSpace;
 
 function check (condition: boolean, message: string): void {
     if (!condition) throw new Error(director.getScene()!.name + ': ' + message);
 }
 
-// Read the active surface, never infer the backend from a scene name or build preset.
+// Read the material actually selected for the panel. A config label cannot prove which code ran.
 function backend (): string {
-    check(!!CanvasSpace, 'enable world-ui and rebuild with a matching engine');
-    const canvas = director.getScene()!.getComponentsInChildren(Canvas).find(c => c.space === CanvasSpace.WORLD);
-    const carrier = canvas?.node.children.find(n => n.name === 'World UI surface');
-    const name = carrier?.getComponent(MeshRenderer)?.getSharedMaterial(0)?.effectAsset?.name;
-    if (name === 'builtin-unlit') return 'direct';
-    if (name === 'for2d/builtin-world-ui-surface') return 'rt';
-    throw new Error('Missing or unexpected world UI material: ' + name);
+    const canvases = director.getScene()!.getComponentsInChildren(Canvas);
+    const materials = canvases.map(c => c.node.getChildByName('World UI surface')
+        ?.getComponent(MeshRenderer)?.getSharedMaterial(0)?.effectAsset?.name);
+    check(materials.length > 0, 'missing world Canvas');
+    if (materials.every(name => name === 'builtin-unlit')) return 'direct';
+    if (materials.every(name => name === 'for2d/builtin-world-ui-surface')) return 'rt';
+    throw new Error('Unexpected world UI materials: ' + materials.join(', '));
 }
 
 async function shot (step: string): Promise<void> {
     await screenshot_custom(5, director.getScene()!.name + '-' + backend() + '-' + step);
+    // Capture temporarily redirects cameras to a RenderTexture. Restore their screen viewports.
+    await waitForFrames(2);
 }
 
-// Inject screen coordinates at the engine input boundary. Dispatching to the button
-// directly would bypass camera selection, the root rectangle and UI masks.
-function press (node: Node): (end: Input.EventType) => void {
-    let root: Node | null = node;
-    while (root && !root.getComponent(Canvas)) root = root.parent;
-    const canvas = root!.getComponent(Canvas)!;
-    const scene = director.getScene()!;
-    const eye = canvas.space === CanvasSpace.WORLD
-        ? scene.getChildByName('Main Camera')!.getComponent(Camera)!
-        : canvas.cameraComponent || scene.getChildByName('Screen HUD')!.getChildByName('HUD Camera')!.getComponent(Camera)!;
-    const point = eye.worldToScreen(node.worldPosition);
-    const touch = new Touch(point.x, point.y, 7);
+function camera (name = 'Main Camera'): Camera {
+    return director.getScene()!.getChildByName(name)!.getComponent(Camera)!;
+}
+
+function project (node: Node, x = 0, y = 0, eye = camera()): Vec3 {
+    const position = node.getComponent(UITransform)!.convertToWorldSpaceAR(new Vec3(x, y, 0));
+    return eye.worldToScreen(position);
+}
+
+// Drive the real input dispatcher, not a preselected button. The engine must pick
+// the camera, hit the projected rectangle and apply the Canvas and Mask clips.
+async function gesture (points: Vec3[], eye = camera()): Promise<void> {
+    const touch = new Touch(points[0].x, points[0].y, 7);
     const send = (type: Input.EventType): void => {
-        const active = type === Input.EventType.TOUCH_START ? [touch] : [];
+        const active = type === Input.EventType.TOUCH_END ? [] : [touch];
         const event = new EventTouch([touch], false, type, active);
         event.windowId = eye.camera.systemWindowId;
         (input as unknown as { _dispatchEventTouch(e: EventTouch): void })._dispatchEventTouch(event);
     };
     send(Input.EventType.TOUCH_START);
-    return send;
+    try {
+        await waitForFrames(1);
+        for (let i = 1; i < points.length; ++i) {
+            touch.setTouchInfo(7, points[i].x, points[i].y);
+            send(Input.EventType.TOUCH_MOVE);
+            await waitForFrames(1);
+        }
+    } finally {
+        send(Input.EventType.TOUCH_END);
+    }
+    await waitForFrames(3);
 }
 
-async function tap (node: Node): Promise<void> {
-    const release = press(node);
-    await waitForFrames(1);
-    release(Input.EventType.TOUCH_END);
-    await waitForFrames(3);
+function tap (node: Node, x = 0, y = 0, eye = camera()): Promise<void> {
+    return gesture([project(node, x, y, eye)], eye);
 }
 
 @runScene('WorldPanel')
 @testClass('WorldPanelTest')
 export class WorldPanelTest {
     @testCase
-    async buttonAndVisibility () {
+    async click () {
         await shot('initial');
         const demo = director.getScene()!.getComponentInChildren(WorldPanelQA)!;
-        const action = demo.action!;
-        const before = demo.countLabel!.string;
-        const release = press(action);
-        action.visible = false;
-        await waitForFrames(2);
-        release(Input.EventType.TOUCH_END);
-        await tap(action);
-        check(demo.countLabel!.string === before, 'hidden button accepted a click');
-        await shot('hidden');
-        action.visible = true;
-        await waitForFrames(3);
-        await tap(action);
-        check(demo.countLabel!.string.endsWith('1'), 'restored button did not accept the reused touch');
-        await shot('restored');
+        await tap(demo.action.node);
+        check(demo.countLabel.string === '点击次数  1', 'one tap must count once');
+        await shot('clicked');
     }
 }
 
@@ -94,16 +89,14 @@ export class WorldPanelTest {
 @testClass('WorldControlsTest')
 export class WorldControlsTest {
     @testCase
-    async switchSpace () {
-        const mode = backend();
-        await shot('world');
+    async localDrag () {
+        await shot('center');
         const demo = director.getScene()!.getComponentInChildren(WorldControlsQA)!;
-        await tap(demo.space.node);
-        check(demo.panel.space === CanvasSpace.SCREEN, 'failed to switch to SCREEN');
-        await screenshot_custom(5, 'WorldControls-' + mode + '-screen');
-        await tap(demo.space.node);
-        check(demo.panel.space === CanvasSpace.WORLD, 'failed to restore WORLD');
-        await shot('restored');
+        for (const x of [-240, 240]) {
+            await gesture([project(demo.handle), project(demo.track.node, x)]);
+            check(Math.abs(demo.handle.position.x - x) < 1, 'incorrect local X at ' + x);
+            await shot(x < 0 ? 'far' : 'near');
+        }
     }
 }
 
@@ -115,10 +108,9 @@ export class WorldRefreshTest {
         await shot('initial');
         const demo = director.getScene()!.getComponentInChildren(WorldRefreshQA)!;
         await tap(demo.change.node);
-        check(demo.counts.every(label => label.string === '01'), 'label update missed a panel');
+        check(demo.counts.every(label => label.string === '01'), 'text missed a panel');
         await shot('text');
-        // Keep B clean between the two screenshots. Its in-place upload becomes
-        // visible immediately on Direct, and after markWorldDirty on RT.
+        // Do not touch B's UI between samples. Only Direct sees its in-place upload immediately.
         await tap(demo.upload.node);
         await shot('upload');
         await tap(demo.refresh.node);
@@ -130,14 +122,15 @@ export class WorldRefreshTest {
 @testClass('WorldCamerasTest')
 export class WorldCamerasTest {
     @testCase
-    async secondaryCamera () {
-        await shot('occluded');
+    async splitView () {
+        await shot('initial');
         const demo = director.getScene()!.getComponentInChildren(WorldCamerasQA)!;
         await tap(demo.target.node);
-        check(demo.count.string.endsWith('1'), 'visual occluder blocked input');
-        await tap(demo.resize.node);
-        check(demo.secondary.targetTexture?.width === 640, 'monitor did not resize');
-        await shot('resized');
+        check(demo.count.string === '01', 'left viewport missed the shared panel');
+        await shot('left');
+        await tap(demo.target.node, 0, 0, camera('Side Camera'));
+        check(demo.count.string === '02', 'right viewport missed the shared panel');
+        await shot('right');
     }
 }
 
@@ -145,17 +138,16 @@ export class WorldCamerasTest {
 @testClass('CanvasBoundsTest')
 export class CanvasBoundsTest {
     @testCase
-    async clippingAndPicking () {
+    async rootClip () {
         await shot('clipped');
         const demo = director.getScene()!.getComponentInChildren(CanvasBoundsQA)!;
         const before = demo.readout.string;
         await tap(demo.outside.node);
         check(demo.readout.string === before, 'hit outside the Canvas');
         await tap(demo.resize.node);
-        check(demo.panel.getComponent(UITransform)!.width === 640, 'Canvas did not expand');
-        const expanded = demo.readout.string;
+        check(demo.panel.getComponent(UITransform)!.width === 640, 'root did not expand');
         await tap(demo.outside.node);
-        check(demo.readout.string !== expanded, 'expanded Canvas rejected the button');
+        check(demo.readout.string === '已命中绿色按钮', 'button missed after expansion');
         await shot('expanded');
     }
 }
@@ -164,12 +156,13 @@ export class CanvasBoundsTest {
 @testClass('WorldPanelComparisonTest')
 export class WorldPanelComparisonTest {
     @testCase
-    async widgetAndSampling () {
-        await shot('wide');
-        const demo = director.getScene()!.getComponentInChildren(WorldPanelWidthQA)!;
-        await tap(demo.button!);
-        check(demo.panel!.width === 600, 'width did not change');
-        await shot('narrow');
+    async sampleAtTwoDistances () {
+        const scene = director.getScene()!;
+        const far = scene.getChildByName('Far')!;
+        const near = scene.getChildByName('Near')!;
+        await shot('distance');
+        const span = (node: Node): number => project(node, 72).x - project(node, -72).x;
+        check(span(near) > span(far), 'expected the near sample to occupy more pixels');
     }
 }
 
@@ -186,36 +179,56 @@ export class HarborGlassTest {
     }
 }
 
+@runScene('WorldDepth')
+@testClass('WorldDepthTest')
+export class WorldDepthTest {
+    @testCase
+    async depthTest () {
+        await shot('behind');
+        const demo = director.getScene()!.getComponentInChildren(WorldDepthQA)!;
+        await tap(demo.button.node);
+        check(Math.abs(demo.cube.position.z + 0.82) < 0.01, 'cube missed the panel plane');
+        await shot('intersect');
+        await tap(demo.button.node);
+        check(demo.cube.position.z > 2, 'cube did not move in front');
+        await shot('front');
+    }
+}
+
 @runScene('WorldLayout')
 @testClass('WorldLayoutTest')
 export class WorldLayoutTest {
     @testCase
     async reflow () {
-        await shot('initial');
+        await shot('wide');
         const demo = director.getScene()!.getComponentInChildren(WorldLayoutQA)!;
-        const count = demo.grid.node.children.length;
-        await tap(demo.add.node);
-        check(demo.grid.node.children.length === count + 1, 'missing tile');
+        const tiles = demo.grid.node.children;
+        const firstRow = (): number => tiles.filter(t => Math.abs(t.position.y - tiles[0].position.y) < 1).length;
+        check(tiles.length === 6 && firstRow() === 3, 'expected three columns');
         await tap(demo.resize.node);
-        await tap(demo.fade.node);
-        check(demo.board.width === 256 && demo.opacity.opacity === 96, 'resize or group opacity did not apply');
+        check(demo.grid.getComponent(UITransform)!.width === 316, 'Widget did not preserve both margins');
+        check(tiles.length === 6 && firstRow() === 2, 'expected two columns');
         await shot('narrow');
     }
 }
 
-@runScene('WorldWidgets')
-@testClass('WorldWidgetsTest')
-export class WorldWidgetsTest {
+@runScene('WorldScroll')
+@testClass('WorldScrollTest')
+export class WorldScrollTest {
     @testCase
-    async linkedControls () {
+    async scrollTakeover () {
         await shot('initial');
-        const demo = director.getScene()!.getComponentInChildren(WorldWidgetsQA)!;
-        await tap(demo.presets[2].node);
-        check(demo.progress.progress === 0.75 && demo.slider.progress === 0.75, 'progress and slider disagree');
-        const before = demo.progress.reverse;
-        await tap(demo.reverse.node);
-        check(demo.progress.reverse !== before, 'reverse button missed');
-        await shot('linked');
+        const demo = director.getScene()!.getComponentInChildren(WorldScrollQA)!;
+        await tap(demo.items[0].node);
+        check(demo.clicks === 1, 'short tap missed');
+        await shot('tap');
+        const row = demo.items[2].node;
+        const y = demo.scroll.getScrollOffset().y;
+        await gesture([0, 12, 42, 84, 121].map(dy => project(row, 0, dy)));
+        const movement = demo.scroll.getScrollOffset().y - y;
+        check(Math.abs(movement - 121) < 1, 'expected one upward drag of 121 units, got ' + movement);
+        check(demo.clicks === 1, 'scroll triggered a second click');
+        await shot('drag');
     }
 }
 
@@ -223,15 +236,20 @@ export class WorldWidgetsTest {
 @testClass('WorldMaskTest')
 export class WorldMaskTest {
     @testCase
-    async maskInput () {
-        await shot('initial');
+    async nestedMasks () {
+        await shot('ellipse');
         const demo = director.getScene()!.getComponentInChildren(WorldMaskQA)!;
-        await tap(demo.targets[1].node);
-        check(demo.status.string.includes('第 2 列'), 'ellipse center missed');
+        const target = demo.target.node;
+        await tap(target);
+        check(demo.hits === 1, 'ellipse center missed');
+        await tap(target, 0, 92);
+        await tap(target, 151, 55);
+        check(demo.hits === 1, 'outer rectangle or ellipse leaked');
         await tap(demo.invert.node);
-        const inverted = demo.status.string;
-        await tap(demo.targets[1].node);
-        check(demo.masks[1].inverted && demo.status.string === inverted, 'inverted ellipse accepted its center');
+        await tap(target);
+        check(demo.hits === 1, 'inverted center accepted a hit');
+        await tap(target, 151, 55);
+        check(demo.hits === 2, 'inverted corner missed');
         await shot('inverted');
     }
 }
@@ -240,17 +258,15 @@ export class WorldMaskTest {
 @testClass('WorldDynamicTest')
 export class WorldDynamicTest {
     @testCase
-    async moveAndRecreate () {
+    async reparent () {
         await shot('initial');
         const demo = director.getScene()!.getComponentInChildren(WorldDynamicQA)!;
-        const badge = demo.slots[0].children[0];
-        await tap(demo.move.node);
-        check(!!badge && badge.parent === demo.slots[1], 'badge did not move between panels');
+        const item = demo.item.node;
+        await tap(item);
+        check(item.parent === demo.slots[1] && !demo.slots[0].children.length, 'transfer to B failed');
         await shot('moved');
-        await tap(demo.spawn.node);
-        check(!badge.isValid && !demo.move.interactable, 'badge was not destroyed');
-        await tap(demo.spawn.node);
-        check(demo.slots[1].children.length === 1 && demo.move.interactable, 'badge was not recreated');
-        await shot('recreated');
+        await tap(item);
+        check(item.parent === demo.slots[0] && !demo.slots[1].children.length, 'transfer back to A failed');
+        await shot('returned');
     }
 }

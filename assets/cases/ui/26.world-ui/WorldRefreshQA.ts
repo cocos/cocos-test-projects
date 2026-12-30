@@ -11,8 +11,6 @@ export class WorldRefreshQA extends Component {
     @property(Button) change: Button = null!;
     @property(Button) upload: Button = null!;
     @property(Button) refresh: Button = null!;
-    @property(Button) visible: Button = null!;
-    @property(Label) status: Label = null!;
 
     private count = 0;
     private amber = false;
@@ -33,21 +31,13 @@ export class WorldRefreshQA extends Component {
         this.change.node.on(click, () => {
             ++this.count;
             for (const label of this.counts) label.string = String(this.count).padStart(2, '0');
-            this.status.string = 'Label 自动标脏，两个面板都应显示新数值';
         });
         this.upload.node.on(click, () => {
             this.amber = !this.amber;
             this.fill();
-            this.status.string = `目标为${this.amber ? '橙色' : '青色'}。对比两侧，再点「刷新 B」。`;
         });
         this.refresh.node.on(click, () => {
             this.cached.markWorldDirty();
-            this.status.string = '已请求刷新 B，左右颜色应一致';
-        });
-        this.visible.node.on(click, () => {
-            const node = this.cached.node;
-            node.active = !node.active;
-            this.status.string = node.active ? 'B 已恢复，应显示最新内容' : 'B 已隐藏，可改数字或颜色后再恢复';
         });
     }
 
