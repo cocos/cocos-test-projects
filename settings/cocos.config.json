@@ -1042,7 +1042,10 @@
         "configs": {
             "migrationsConfig": {
                 "name": "迁移生成的配置",
-                "flags": {},
+                "flags": {
+                    "USE_WORLD_UI": true,
+                    "USE_WORLD_UI_RT": false
+                },
                 "includeModules": [
                     "2d",
                     "3d",
@@ -1075,7 +1078,55 @@
                     "ui",
                     "video",
                     "websocket",
-                    "webview"
+                    "webview",
+                    "world-ui"
+                ],
+                "noDeprecatedFeatures": {
+                    "value": false,
+                    "version": ""
+                }
+            },
+            "worldUIRT": {
+                "name": "World UI RT",
+                "flags": {
+                    "USE_WORLD_UI": true,
+                    "USE_WORLD_UI_RT": true
+                },
+                "includeModules": [
+                    "2d",
+                    "3d",
+                    "affine-transform",
+                    "animation",
+                    "audio",
+                    "base",
+                    "debug-renderer",
+                    "dragon-bones",
+                    "geometry-renderer",
+                    "gfx-webgl",
+                    "graphics",
+                    "intersection-2d",
+                    "legacy-pipeline",
+                    "light-probe",
+                    "mask",
+                    "meshopt",
+                    "particle",
+                    "particle-2d",
+                    "physics-2d-builtin",
+                    "physics-cannon",
+                    "primitive",
+                    "profiler",
+                    "rich-text",
+                    "skeletal-animation",
+                    "spine-3.8",
+                    "terrain",
+                    "tiled-map",
+                    "tween",
+                    "ui",
+                    "video",
+                    "websocket",
+                    "webview",
+                    "world-ui",
+                    "world-ui-rt"
                 ],
                 "noDeprecatedFeatures": {
                     "value": false,
