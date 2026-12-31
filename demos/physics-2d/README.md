@@ -2,6 +2,8 @@
 
 先用包含 [cocos4 #531](https://github.com/cocos/cocos4/pull/531) 的引擎打开测试项目。从 [assets/cases/2D/physics-2d](../../assets/cases/2D/physics-2d) 双击场景并预览。在 **项目 → 项目设置 → 功能裁剪 → 2D 物理系统** 中选择后端。等待编译结束，重新预览。画面标题或右上角显示正在运行的 Builtin、JS、WASM 或 JSB。某个实验需要其他后端时，画面会提示如何切换。
 
+这里介绍 Builtin 和 Box2D v2 的 8 个基础场景。使用支持 Box2D v3 的引擎时，另有 [9 个关卡及专项实验、v2 与 v3 对照步骤](README-v3.md)。
+
 ### Creator 3.8.4 预览
 
 3.8.4 还会根据偏好设置中实验室的 Box2D WASM 开关决定预览加载哪个模块。这个开关可能与自定义引擎的功能裁剪选项不同。请在 **扩展 → 扩展管理器 → 已安装扩展** 中确认 [physics-preview](../../extensions/physics-preview/main.js) 已启用。新放入扩展时可先刷新列表。扩展在加载和模块配置变更时同步当前项目的本地偏好，保留其他项目的全局设置。作用范围限于 Creator 3.8.4 和提供独立 JS、WASM 选项的自定义引擎。Builtin 不需要这个开关。
